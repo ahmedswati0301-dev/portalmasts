@@ -1,0 +1,16 @@
+/**
+ * Storage contracts. The UI and services only ever talk to these interfaces, so swapping
+ * browser storage for a real database means writing one new implementation and changing
+ * the wiring in ./index.ts — nothing else.
+ */
+export interface CollectionStore<T extends { id: string }> {
+  list(): Promise<T[]>;
+  get(id: string): Promise<T | null>;
+  upsert(item: T): Promise<T>;
+  remove(id: string): Promise<void>;
+}
+
+export interface SingletonStore<T> {
+  read(): Promise<T>;
+  write(value: T): Promise<T>;
+}

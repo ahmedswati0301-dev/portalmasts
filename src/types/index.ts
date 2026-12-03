@@ -1,0 +1,155 @@
+export type DocType = "quotation" | "delivery_note" | "tax_invoice";
+export type InvoiceStatus = "draft" | "finalized" | "cancelled";
+
+export interface LineItem {
+  id: string;
+  code: string;
+  description: string;
+  qty: number;
+  uom: string;
+  unitPrice: number;
+  /** Internal purchase cost; never rendered in customer-facing documents. */
+  unitCost?: number | null;
+}
+
+export interface Party {
+  name: string;
+  address: string;
+  attention: string;
+  trn: string;
+  phone: string;
+  email: string;
+}
+
+export interface DocumentRecord {
+  id: string;
+  type: DocType;
+  number: string;
+  /** ISO date, yyyy-mm-dd */
+  date: string;
+  dueDate?: string;
+  poNumber: string;
+  reference: string;
+  paymentTerms: string;
+  /** Quotation only */
+  validity: string;
+  customer: Party;
+  /** Delivery note only */
+  deliveryLocation: string;
+  items: LineItem[];
+  vatPercent: number;
+  currency: string;
+  /** Terms & conditions / additional instructions, one per line */
+  notes: string;
+  /** Tax invoice only: internal cost used by Profit & Loss, never printed */
+  costBeforeVat: number;
+  status?: InvoiceStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanySettings {
+  name: string;
+  nameArabic: string;
+  /** Data URL (or bundled path) of the logo, or "" */
+  logo: string;
+  address: string;
+  phone: string;
+  email: string;
+  trn: string;
+  supplierNo: string;
+  website: string;
+  /** Printed under the signature on delivery notes */
+  signatoryName: string;
+  /** Data URLs (or bundled paths) of the signature and stamp images, or "" */
+  signature: string;
+  stamp: string;
+  bank: BankDetails;
+  vatPercent: number;
+  currency: string;
+  prefixes: Record<DocType, string>;
+}
+
+export interface BankDetails {
+  bankName: string;
+  accountType: string;
+  accountName: string;
+  currencySwift: string;
+  accountNumber: string;
+  iban: string;
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  email: string;
+  role: "Admin" | "Editor" | "Viewer";
+}
+
+export interface ActivityEntry {
+  id: string;
+  at: string;
+  message: string;
+}
+
+export interface AppPreferences {
+  theme: "light" | "dark";
+  recentSearches: string[];
+}
+
+export interface DocumentDraft {
+  id: string;
+  type: DocType;
+  document: DocumentRecord;
+  updatedAt: string;
+}
+
+export interface DocumentVersion {
+  id: string;
+  documentId: string;
+  type: "quotation" | "delivery_note";
+  modifiedAt: string;
+  changes: string[];
+  document: DocumentRecord;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  description: string;
+  at: string;
+  read: boolean;
+  documentType?: DocType;
+  documentId?: string;
+}
+
+/** One row of the Profit & Loss ledger. */
+export interface FinancialInvoice {
+  id: string;
+  invoiceNo: string;
+  /** ISO date, yyyy-mm-dd */
+  date: string;
+  customer: string;
+  /** Revenue before output VAT. */
+  invoiceAmount: number;
+  costBeforeVat: number;
+  /** Output VAT from the tax invoice. This is not input VAT on costs. */
+  vatAmount: number;
+  /** Input VAT is unknown unless it is explicitly recorded. */
+  inputVatAmount: number | null;
+  status: InvoiceStatus;
+}
+
+export const DOC_LABELS: Record<DocType, string> = {
+  quotation: "Quotation",
+  delivery_note: "Delivery Note",
+  tax_invoice: "Tax Invoice",
+};
+
+export const DOC_ROUTES = {
+  quotation: "/quotation",
+  delivery_note: "/delivery-note",
+  tax_invoice: "/tax-invoice",
+} as const;
+
+export const DOC_TYPES: DocType[] = ["quotation", "delivery_note", "tax_invoice"];

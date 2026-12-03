@@ -1,0 +1,64 @@
+                                                                                                             TAX INVOICE
+                                                                               Invoice No.           : INV-DMMY-001
+  P.O. Box : 624549, Bur Dubai, DXB, United Arab Emirates
+                                                                               Invoice Date          : 2 December 2026
+  Email : sales.mastechservice@gmail.com
+  Tel : +971 55 5911642                                                        PO / Reference        : PO6311-0030843
+  TRN : 104028171700003                                                        Currency              : AED
+  Supplier No. : V001444
+
+
+
+ Supplier (Seller) Details :                                            Client (Bill To) Details :
+ Muhammad Arif Shafi Technical Services L.L.C.                          AG POWER LLC
+ P.O. Box       : 624549, Bur Dubai, DXB, United Arab                   DUBAI UNITED ARAB EMIRATES
+                  Emirates                                              TRN          : 100073868000003
+ TRN            : 104028171700003
+ Contact        : +971 55 5911642
+ Email          : sales.mastechservice@gmail.com
+
+
+
+  #                            Description                              Qty       UOM         Unit Price (AED)        Amount (AED)
+
+         Lifting Bucket ( Jula ) 1 Ton Capacity Lifting Bucket ( Jula
+  1      )                                                               1        Nos.                   5,300.00           5,300.00
+         1 Ton Capacity CIVIL PROJECT WORKS
+
+         Concrete Chute Bucket Concrete Chute Bucket with
+  2      hose pipe                                                       1        Nos.                   6,850.00           6,850.00
+         CIVIL PROJECT WORKS
+
+
+
+ Amount in Words :                                                               Subtotal (AED)                           12,150.00
+ UAE Dirhams Twelve Thousand Seven Hundred Fifty Seven and Fifty                 VAT @ 5% (AED)                              607.50
+ Fils Only
+                                                                                 Grand Total (AED)                       12,757.50
+
+  Payment Terms :
+  Cash / CDC / Bank Transfer
+
+
+
+
+ Authorized Signature & Stamp
+ Date: 02/12/2026
+
+
+  Bank Details :
+  Bank Name                                       : Habib Bank AG Zurich
+  Account Type                                    : Current Account
+  Account Name                                    : MUHAMMAD ARIF SHAFI TECHNICAL SERVICES LLC
+  Account Currency / Swift Code                   : AED / HBZUAEAD
+  Account Number                                  : 02-03-07-020311-105-0979021
+  IBAN                                            : AE170290790210500979021
+
+
+
+TAX INVOICE | INV-DMMY-001                                                                                                  Page 1 of 1
+
+
+
+Thanks for Your Business                                                                               Web: www.mashafitech.com
+

@@ -1,0 +1,204 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  deleteDocument,
+  importLegacyTaxInvoices,
+  listAllDocuments,
+  saveDocument,
+} from "@/services/documents";
+import { listInvoices } from "@/services/invoiceService";
+import { listProfitLossInvoices } from "@/services/profitLossService";
+import { legacyTaxInvoiceStorage, storage } from "@/services/storage";
+import type {
+  AppPreferences,
+  CompanySettings,
+  DocType,
+  DocumentDraft,
+  DocumentRecord,
+  TeamMember,
+} from "@/types";
+
+/**
+ * Every screen reads and writes through these hooks, which call the storage layer.
+ * Queries only run in the browser, so pages render a loading state on the server.
+ */
+const keys = {
+  settings: ["settings"] as const,
+  documents: ["documents"] as const,
+  financials: ["financials"] as const,
+  team: ["team"] as const,
+  activity: ["activity"] as const,
+  preferences: ["preferences"] as const,
+  drafts: ["document-drafts"] as const,
+  versions: ["document-versions"] as const,
+  notifications: ["notifications"] as const,
+};
+
+export const useSettings = () =>
+  useQuery({ queryKey: keys.settings, queryFn: () => storage.settings.read() });
+
+export const useDocuments = (type: DocType) =>
+  useQuery({ queryKey: [...keys.documents, type], queryFn: () => storage.documents[type].list() });
+
+export const useAllDocuments = () =>
+  useQuery({ queryKey: [...keys.documents, "all"], queryFn: listAllDocuments });
+
+export const useFinancials = () =>
+  useQuery({ queryKey: keys.financials, queryFn: listProfitLossInvoices });
+
+export const useLegacyTaxInvoices = () =>
+  useQuery({
+    queryKey: [...keys.documents, "legacy-tax-invoices"],
+    queryFn: () => legacyTaxInvoiceStorage.list(),
+  });
+
+export const useTeam = () => useQuery({ queryKey: keys.team, queryFn: () => storage.team.list() });
+
+export const useActivity = () =>
+  useQuery({
+    queryKey: keys.activity,
+    queryFn: async () => (await storage.activity.list()).sort((a, b) => b.at.localeCompare(a.at)),
+  });
+
+export const useAppPreferences = () =>
+  useQuery({ queryKey: keys.preferences, queryFn: () => storage.preferences.read() });
+
+export const useDocumentDrafts = () =>
+  useQuery({ queryKey: keys.drafts, queryFn: () => storage.drafts.list() });
+
+export const useDocumentVersions = (documentId: string | undefined) =>
+  useQuery({
+    queryKey: [...keys.versions, documentId],
+    queryFn: async () =>
+      (await storage.versions.list())
+        .filter((version) => version.documentId === documentId)
+        .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt)),
+    enabled: !!documentId,
+  });
+
+export const useNotifications = () =>
+  useQuery({
+    queryKey: keys.notifications,
+    queryFn: async () =>
+      (await storage.notifications.list()).sort((a, b) => b.at.localeCompare(a.at)),
+  });
+
+export const useFinancialDocuments = () =>
+  useQuery({
+    queryKey: [...keys.financials, "documents"],
+    queryFn: () => listInvoices({ status: "finalized" }),
+  });
+
+export function useSaveSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (value: CompanySettings) => storage.settings.write(value),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.settings }),
+  });
+}
+
+export function useSaveAppPreferences() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (value: AppPreferences) => storage.preferences.write(value),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.preferences }),
+  });
+}
+
+export function useSaveDocumentDraft() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (draft: DocumentDraft) => storage.drafts.upsert(draft),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.drafts }),
+  });
+}
+
+export function useRemoveDocumentDraft() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => storage.drafts.remove(id),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.drafts }),
+  });
+}
+
+export function useMarkNotificationRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, read }: { id: string; read: boolean }) => {
+      const current = await storage.notifications.get(id);
+      if (current) await storage.notifications.upsert({ ...current, read });
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.notifications }),
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (read: boolean) => {
+      const current = await storage.notifications.list();
+      await Promise.all(
+        current
+          .filter((entry) => entry.read !== read)
+          .map((entry) => storage.notifications.upsert({ ...entry, read })),
+      );
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.notifications }),
+  });
+}
+
+function useDocumentInvalidation() {
+  const client = useQueryClient();
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: keys.documents }),
+      client.invalidateQueries({ queryKey: keys.financials }),
+      client.invalidateQueries({ queryKey: keys.activity }),
+      client.invalidateQueries({ queryKey: keys.versions }),
+    ]);
+}
+
+export function useSaveDocument() {
+  const invalidate = useDocumentInvalidation();
+  return useMutation({
+    mutationFn: (doc: DocumentRecord) => saveDocument(doc),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteDocument() {
+  const invalidate = useDocumentInvalidation();
+  return useMutation({
+    mutationFn: (doc: DocumentRecord) => deleteDocument(doc),
+    onSuccess: invalidate,
+  });
+}
+
+export function useImportLegacyTaxInvoices() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: importLegacyTaxInvoices,
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.documents }),
+        client.invalidateQueries({ queryKey: keys.financials }),
+        client.invalidateQueries({ queryKey: [...keys.documents, "legacy-tax-invoices"] }),
+      ]);
+    },
+  });
+}
+
+export function useSaveTeamMember() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (member: TeamMember) => storage.team.upsert(member),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.team }),
+  });
+}
+
+export function useRemoveTeamMember() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => storage.team.remove(id),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.team }),
+  });
+}
