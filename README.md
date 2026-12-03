@@ -2,13 +2,12 @@
 
 Implement exactly the screenshot and nothing else
 
-This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://pixel-perfect-paper-studio.lovable.app
+
+
 
 ## Build with Lovable
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/291c6b5b-a45c-40d2-89dd-f4359d15b753).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
