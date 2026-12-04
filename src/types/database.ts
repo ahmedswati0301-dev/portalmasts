@@ -1,6 +1,6 @@
 /**
- * Provisional client-side database shape. It has not been generated from or verified against
- * the standalone Supabase project's deployed schema; reconcile it after schema/RLS approval.
+ * Invoice table shapes follow the columns supplied for the standalone Supabase project.
+ * Other client-side table shapes remain provisional and need reconciliation against its schema.
  */
 import type { InvoiceStatus } from "./index";
 
@@ -12,23 +12,15 @@ export interface Database {
       invoices: {
         Row: {
           id: string;
-          owner_id: string;
           company_id: string;
-          invoice_number: string;
           invoice_date: string;
           due_date: string | null;
           customer_name: string;
           customer_address: string;
           customer_trn: string | null;
           customer_contact: string | null;
-          customer_phone: string | null;
           customer_email: string | null;
           po_reference: string | null;
-          reference: string | null;
-          payment_terms: string | null;
-          currency: string;
-          subtotal: number;
-          vat_rate: number;
           vat_amount: number;
           grand_total: number;
           total_cost: number;
@@ -40,23 +32,15 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          owner_id?: string;
           company_id?: string;
-          invoice_number: string;
           invoice_date: string;
           due_date?: string | null;
           customer_name: string;
           customer_address: string;
           customer_trn?: string | null;
           customer_contact?: string | null;
-          customer_phone?: string | null;
           customer_email?: string | null;
           po_reference?: string | null;
-          reference?: string | null;
-          payment_terms?: string | null;
-          currency?: string;
-          subtotal: number;
-          vat_rate: number;
           vat_amount: number;
           grand_total: number;
           total_cost?: number;
@@ -87,9 +71,6 @@ export interface Database {
           uom: string;
           unit_price: number;
           unit_cost: number | null;
-          vat_rate: number;
-          line_total: number;
-          created_at: string;
         };
         Insert: {
           id?: string;
@@ -100,9 +81,6 @@ export interface Database {
           uom: string;
           unit_price: number;
           unit_cost?: number | null;
-          vat_rate: number;
-          line_total: number;
-          created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["invoice_items"]["Insert"]>;
         Relationships: [

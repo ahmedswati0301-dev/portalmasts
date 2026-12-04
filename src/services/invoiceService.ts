@@ -14,36 +14,40 @@ import {
 const numberValue = (value: number | string | null) => Number(value ?? 0);
 
 export function mapInvoiceRow(row: InvoiceRow, items: InvoiceItemRow[]): DocumentRecord {
+  const lineItems = items.map((item) => ({
+    id: item.id,
+    code: item.item_code ?? "",
+    description: item.description,
+    qty: numberValue(item.quantity),
+    uom: item.uom,
+    unitPrice: numberValue(item.unit_price),
+    unitCost: item.unit_cost === null ? null : numberValue(item.unit_cost),
+  }));
+  const subtotal = round2(lineItems.reduce((sum, item) => sum + lineAmount(item), 0));
+  const vatAmount = numberValue(row.vat_amount);
+
   return {
     id: row.id,
     type: "tax_invoice",
-    number: row.invoice_number,
+    number: "",
     date: row.invoice_date,
     dueDate: row.due_date ?? "",
     poNumber: row.po_reference ?? "",
-    reference: row.reference ?? "",
-    paymentTerms: row.payment_terms ?? "",
+    reference: "",
+    paymentTerms: "",
     validity: "",
     customer: {
       name: row.customer_name,
       address: row.customer_address,
       attention: row.customer_contact ?? "",
       trn: row.customer_trn ?? "",
-      phone: row.customer_phone ?? "",
+      phone: "",
       email: row.customer_email ?? "",
     },
     deliveryLocation: "",
-    items: items.map((item) => ({
-      id: item.id,
-      code: item.item_code ?? "",
-      description: item.description,
-      qty: numberValue(item.quantity),
-      uom: item.uom,
-      unitPrice: numberValue(item.unit_price),
-      unitCost: item.unit_cost === null ? null : numberValue(item.unit_cost),
-    })),
-    vatPercent: numberValue(row.vat_rate),
-    currency: row.currency,
+    items: lineItems,
+    vatPercent: subtotal === 0 ? 0 : round2((vatAmount / subtotal) * 100),
+    currency: "AED",
     notes: row.notes ?? "",
     costBeforeVat: numberValue(row.total_cost),
     status: row.status,
@@ -67,21 +71,14 @@ function invoicePayload(doc: DocumentRecord) {
   const totalCost = totalCostFor(doc);
   return {
     id: doc.id,
-    invoice_number: doc.number.trim(),
     invoice_date: doc.date,
     due_date: doc.dueDate || null,
     customer_name: doc.customer.name.trim(),
     customer_address: doc.customer.address,
     customer_trn: doc.customer.trn || null,
     customer_contact: doc.customer.attention || null,
-    customer_phone: doc.customer.phone || null,
     customer_email: doc.customer.email || null,
     po_reference: doc.poNumber || null,
-    reference: doc.reference || null,
-    payment_terms: doc.paymentTerms || null,
-    currency: doc.currency || "AED",
-    subtotal: totals.subtotal,
-    vat_rate: doc.vatPercent,
     vat_amount: totals.vat,
     grand_total: totals.total,
     total_cost: totalCost,
@@ -119,21 +116,11 @@ export async function saveInvoice(doc: DocumentRecord): Promise<DocumentRecord> 
     uom: item.uom,
     unit_price: item.unitPrice,
     unit_cost: item.unitCost ?? null,
-    vat_rate: doc.vatPercent,
-    line_total: lineAmount(item),
   }));
-  let id: string;
-  try {
-    id = await saveInvoiceRows({
-      p_invoice: invoicePayload(doc),
-      p_items: items,
-    });
-  } catch (error) {
-    if (error && typeof error === "object" && "code" in error && error.code === "23505") {
-      throw new Error("That invoice number is already in use.");
-    }
-    throw error;
-  }
+  const id = await saveInvoiceRows({
+    p_invoice: invoicePayload(doc),
+    p_items: items,
+  });
   const saved = await getInvoice(id);
   if (!saved) throw new Error("The invoice was saved, but could not be loaded again.");
   return saved;

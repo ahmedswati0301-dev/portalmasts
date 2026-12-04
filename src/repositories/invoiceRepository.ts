@@ -32,8 +32,7 @@ async function loadItems(invoiceIds: string[]) {
   const { data, error } = await getEnabledClient()
     .from("invoice_items")
     .select("*")
-    .in("invoice_id", invoiceIds)
-    .order("created_at");
+    .in("invoice_id", invoiceIds);
   if (error) throw error;
   return data;
 }
