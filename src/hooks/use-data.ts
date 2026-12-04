@@ -14,6 +14,7 @@ import type {
   DocType,
   DocumentDraft,
   DocumentRecord,
+  ProfitLossRecordDraft,
   TeamMember,
 } from "@/types";
 
@@ -31,6 +32,8 @@ const keys = {
   drafts: ["document-drafts"] as const,
   versions: ["document-versions"] as const,
   notifications: ["notifications"] as const,
+  profitLossRecords: ["profit-loss-records"] as const,
+  profitLossInvoiceSources: ["profit-loss-invoice-sources"] as const,
 };
 
 export const useSettings = () =>
@@ -44,6 +47,19 @@ export const useAllDocuments = () =>
 
 export const useFinancials = () =>
   useQuery({ queryKey: keys.financials, queryFn: listProfitLossInvoices });
+
+export const useProfitLossRecords = () =>
+  useQuery({
+    queryKey: keys.profitLossRecords,
+    queryFn: () => storage.profitLossRecords.list(),
+  });
+
+export const useProfitLossInvoiceSources = (enabled = true) =>
+  useQuery({
+    queryKey: keys.profitLossInvoiceSources,
+    queryFn: () => storage.profitLossRecords.listInvoiceSources(),
+    enabled,
+  });
 
 export const useLegacyTaxInvoices = () =>
   useQuery({
@@ -117,6 +133,32 @@ export function useRemoveDocumentDraft() {
   return useMutation({
     mutationFn: (id: string) => storage.drafts.remove(id),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.drafts }),
+  });
+}
+
+export function useSaveProfitLossRecord() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (draft: ProfitLossRecordDraft) => storage.profitLossRecords.save(draft),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.profitLossRecords }),
+        client.invalidateQueries({ queryKey: keys.profitLossInvoiceSources }),
+      ]);
+    },
+  });
+}
+
+export function useDeleteProfitLossRecord() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => storage.profitLossRecords.remove(id),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.profitLossRecords }),
+        client.invalidateQueries({ queryKey: keys.profitLossInvoiceSources }),
+      ]);
+    },
   });
 }
 

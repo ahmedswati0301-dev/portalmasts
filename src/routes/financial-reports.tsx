@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Bar,
-  BarChart,
   CartesianGrid,
+  ComposedChart,
   Legend,
+  Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -22,7 +24,13 @@ import {
   monthlyRevenue,
   vatSummary,
 } from "@/services/financialReports";
-import { documentTotals, formatLongDate, formatMoney, formatMonth } from "@/services/calc";
+import {
+  documentTotals,
+  formatLongDate,
+  formatMoney,
+  formatMonth,
+  todayIso,
+} from "@/services/calc";
 import { DOC_ROUTES, type DocumentRecord } from "@/types";
 
 export const Route = createFileRoute("/financial-reports")({
@@ -57,8 +65,8 @@ function FinancialReportsPage() {
   const financialDocuments = useFinancialDocuments();
   const settings = useSettings();
   const [mode, setMode] = useState<RangeMode>("month");
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const [year, setYear] = useState(() => String(new Date().getFullYear()));
+  const [month, setMonth] = useState(() => todayIso().slice(0, 7));
+  const [year, setYear] = useState(() => todayIso().slice(0, 4));
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const all = financialDocuments.data ?? [];
@@ -69,7 +77,7 @@ function FinancialReportsPage() {
     .map((row) => ({
       ...row,
       previousRevenue: comparisons.get(row.month)?.previousRevenue ?? 0,
-      changePercent: comparisons.get(row.month)?.changePercent ?? null,
+      changePercent: mode === "custom" ? null : (comparisons.get(row.month)?.changePercent ?? null),
     }))
     .filter((row) => {
       if (mode === "month") return row.month === month;
@@ -248,31 +256,90 @@ function FinancialReportsPage() {
               </div>
             )}
             {revenueMonths.length > 0 && (
-              <div className="mt-4 h-64">
+              <div className="mt-5 h-[300px] rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={revenueMonths}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <ComposedChart
+                    data={revenueMonths}
+                    margin={{ top: 10, right: 8, left: 0, bottom: 4 }}
+                    barCategoryGap="28%"
+                  >
+                    <CartesianGrid
+                      strokeDasharray="4 6"
+                      vertical={false}
+                      stroke="var(--border)"
+                      strokeOpacity={0.75}
+                    />
                     <XAxis
                       dataKey="month"
-                      tickFormatter={(value: string) => formatMonth(value).split(" ")[0] ?? value}
+                      axisLine={false}
+                      tickLine={false}
+                      tickMargin={10}
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                      tickFormatter={(value: string) =>
+                        formatMonth(value).replace(/(\w{3})\w* (\d+)/, "$1 $2")
+                      }
                     />
-                    <YAxis />
+                    <YAxis
+                      yAxisId="revenue"
+                      width={58}
+                      axisLine={false}
+                      tickLine={false}
+                      tickMargin={8}
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                      tickFormatter={(value: number) =>
+                        value >= 1000 ? `${Math.round(value / 1000)}k` : String(value)
+                      }
+                    />
+                    <YAxis
+                      yAxisId="vat"
+                      orientation="right"
+                      width={48}
+                      axisLine={false}
+                      tickLine={false}
+                      tickMargin={8}
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                      tickFormatter={(value: number) =>
+                        value >= 1000 ? `${Math.round(value / 1000)}k` : String(value)
+                      }
+                    />
                     <Tooltip
                       formatter={(value: number) => formatMoney(value, currency)}
+                      labelFormatter={(value) => formatMonth(String(value))}
                       contentStyle={{
                         backgroundColor: "var(--card)",
                         borderColor: "var(--border)",
                         color: "var(--foreground)",
+                        borderRadius: 12,
+                        padding: "10px 12px",
+                        boxShadow: "0 12px 30px oklch(0.08 0.03 260 / 22%)",
                       }}
                       labelStyle={{ color: "var(--foreground)" }}
                     />
+                    <Legend
+                      verticalAlign="top"
+                      align="right"
+                      iconType="circle"
+                      wrapperStyle={{ paddingBottom: 12, fontSize: 12 }}
+                    />
                     <Bar
+                      yAxisId="revenue"
                       dataKey="revenue"
                       name="Revenue before VAT"
                       fill="var(--primary)"
-                      radius={[4, 4, 0, 0]}
+                      radius={[5, 5, 0, 0]}
+                      maxBarSize={38}
                     />
-                  </BarChart>
+                    <Line
+                      yAxisId="vat"
+                      dataKey="vat"
+                      name="VAT collected"
+                      type="monotone"
+                      stroke="var(--chart-1)"
+                      strokeWidth={2.5}
+                      dot={{ r: 3, fill: "var(--card)", stroke: "var(--chart-1)", strokeWidth: 2 }}
+                      activeDot={{ r: 5, strokeWidth: 0 }}
+                    />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
             )}
@@ -514,38 +581,112 @@ function FinancialReportsPage() {
               </div>
             )}
             {costs.length > 0 && (
-              <div className="mt-4 h-72">
+              <div className="mt-5 h-[320px] rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={costs}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <ComposedChart
+                    data={costs}
+                    margin={{ top: 10, right: 8, left: 0, bottom: 4 }}
+                    barCategoryGap="28%"
+                  >
+                    <CartesianGrid
+                      strokeDasharray="4 6"
+                      vertical={false}
+                      stroke="var(--border)"
+                      strokeOpacity={0.75}
+                    />
                     <XAxis
                       dataKey="month"
-                      tickFormatter={(value: string) => formatMonth(value).split(" ")[0] ?? value}
+                      axisLine={false}
+                      tickLine={false}
+                      tickMargin={10}
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                      tickFormatter={(value: string) =>
+                        formatMonth(value).replace(/(\w{3})\w* (\d+)/, "$1 $2")
+                      }
                     />
-                    <YAxis />
+                    <YAxis
+                      yAxisId="amount"
+                      width={58}
+                      axisLine={false}
+                      tickLine={false}
+                      tickMargin={8}
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                      tickFormatter={(value: number) =>
+                        value >= 1000 ? `${Math.round(value / 1000)}k` : String(value)
+                      }
+                    />
+                    <YAxis
+                      yAxisId="margin"
+                      orientation="right"
+                      width={48}
+                      axisLine={false}
+                      tickLine={false}
+                      tickMargin={8}
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                      tickFormatter={(value: number) => `${value}%`}
+                    />
                     <Tooltip
-                      formatter={(value: number) => formatMoney(value, currency)}
+                      formatter={(value, name) =>
+                        name === "Profit margin"
+                          ? [`${Number(value).toFixed(2)}%`, name]
+                          : [formatMoney(Number(value), currency), name]
+                      }
+                      labelFormatter={(value) => formatMonth(String(value))}
                       contentStyle={{
                         backgroundColor: "var(--card)",
                         borderColor: "var(--border)",
                         color: "var(--foreground)",
+                        borderRadius: 12,
+                        padding: "10px 12px",
+                        boxShadow: "0 12px 30px oklch(0.08 0.03 260 / 22%)",
                       }}
                       labelStyle={{ color: "var(--foreground)" }}
                     />
-                    <Legend />
+                    <Legend
+                      verticalAlign="top"
+                      align="right"
+                      iconType="circle"
+                      wrapperStyle={{ paddingBottom: 12, fontSize: 12 }}
+                    />
+                    <ReferenceLine y={0} yAxisId="amount" stroke="var(--border)" />
                     <Bar
+                      yAxisId="amount"
                       dataKey="revenue"
                       name="Revenue before VAT"
                       fill="var(--primary)"
-                      radius={[4, 4, 0, 0]}
+                      radius={[5, 5, 0, 0]}
+                      maxBarSize={34}
                     />
                     <Bar
+                      yAxisId="amount"
                       dataKey="cost"
                       name="Cost before VAT"
                       fill="var(--chart-4)"
-                      radius={[4, 4, 0, 0]}
+                      radius={[5, 5, 0, 0]}
+                      maxBarSize={34}
                     />
-                  </BarChart>
+                    <Line
+                      yAxisId="amount"
+                      dataKey="profit"
+                      name="Gross profit"
+                      type="monotone"
+                      stroke="var(--success)"
+                      strokeWidth={2.5}
+                      dot={{ r: 3, fill: "var(--card)", stroke: "var(--success)", strokeWidth: 2 }}
+                      activeDot={{ r: 5, strokeWidth: 0 }}
+                    />
+                    <Line
+                      yAxisId="margin"
+                      dataKey="margin"
+                      name="Profit margin"
+                      type="monotone"
+                      stroke="var(--chart-2)"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      dot={false}
+                      activeDot={{ r: 5, strokeWidth: 0 }}
+                    />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
             )}

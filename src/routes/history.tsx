@@ -33,6 +33,7 @@ import {
 import {
   useAllDocuments,
   useDeleteDocument,
+  useDocumentDrafts,
   useDocumentVersions,
   useImportLegacyTaxInvoices,
   useLegacyTaxInvoices,
@@ -73,6 +74,7 @@ export const Route = createFileRoute("/history")({
 function HistoryPage() {
   const navigate = useNavigate();
   const documents = useAllDocuments();
+  const drafts = useDocumentDrafts();
   const settings = useSettings();
   const remove = useDeleteDocument();
   const save = useSaveDocument();
@@ -111,14 +113,18 @@ function HistoryPage() {
   const duplicate = async () => {
     if (!toDuplicate || !settings.data) return;
     const now = new Date().toISOString();
-    const fresh = await documents.refetch();
+    const [fresh, freshDrafts] = await Promise.all([documents.refetch(), drafts.refetch()]);
     const duplicateDoc: DocumentRecord = {
       ...toDuplicate,
       id: crypto.randomUUID(),
-      number: nextDocumentNumber(
-        settings.data.prefixes[toDuplicate.type],
-        (fresh.data ?? []).filter((doc) => doc.type === toDuplicate.type).map((doc) => doc.number),
-      ),
+      number: nextDocumentNumber(settings.data.prefixes[toDuplicate.type], [
+        ...(fresh.data ?? [])
+          .filter((doc) => doc.type === toDuplicate.type)
+          .map((doc) => doc.number),
+        ...(freshDrafts.data ?? [])
+          .filter((draft) => draft.type === toDuplicate.type)
+          .map((draft) => draft.document.number),
+      ]),
       date: todayIso(),
       dueDate: "",
       items: toDuplicate.items.map((item) => ({ ...item, id: crypto.randomUUID() })),

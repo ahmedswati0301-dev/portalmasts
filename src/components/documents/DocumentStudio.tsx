@@ -61,7 +61,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const documents = useDocuments(type);
   const drafts = useDocumentDrafts();
   const saveMutation = useSaveDocument();
-  const saveDraft = useSaveDocumentDraft();
+  const { mutate: saveDraftMutation } = useSaveDocumentDraft();
   const removeDraft = useRemoveDocumentDraft();
   const navigate = useNavigate();
   const pageRef = useRef<HTMLDivElement>(null);
@@ -80,33 +80,60 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const saveAction = useRef<() => void>(() => undefined);
   const printAction = useRef<() => void>(() => undefined);
+  const newAction = useRef<() => void>(() => undefined);
+  const draftAction = useRef<() => void>(() => undefined);
+  const documentRef = useRef<DocumentRecord | null>(null);
+  const dirtyRef = useRef(false);
+  const persistDraftRef = useRef<(current: DocumentRecord) => void>(() => undefined);
   const label = DOC_LABELS[type];
+  const invoiceStorageError = type === "tax_invoice" && documents.isError ? documents.error : null;
+  const canComposeWithoutInvoiceStorage = !!invoiceStorageError && !id;
+
+  const loadErrorMessage = (error: unknown) => {
+    if (error instanceof Error) return error.message;
+    if (
+      error &&
+      typeof error === "object" &&
+      "message" in error &&
+      typeof error.message === "string"
+    ) {
+      return error.message;
+    }
+    return "The document could not be loaded.";
+  };
 
   useEffect(() => {
     const save = () => saveAction.current();
     const print = () => printAction.current();
+    const startNew = () => newAction.current();
+    const saveDraftLocally = () => draftAction.current();
     window.addEventListener("document-studio:save", save);
     window.addEventListener("document-studio:print", print);
+    window.addEventListener("document-studio:new", startNew);
+    window.addEventListener("document-studio:save-draft", saveDraftLocally);
     return () => {
       window.removeEventListener("document-studio:save", save);
       window.removeEventListener("document-studio:print", print);
+      window.removeEventListener("document-studio:new", startNew);
+      window.removeEventListener("document-studio:save-draft", saveDraftLocally);
     };
   }, []);
 
   // Load the document named in the address, or start a blank one with the next number.
   useEffect(() => {
-    if (!settings.data || !documents.data || !drafts.data) return;
+    if (!settings.data || (!documents.data && !canComposeWithoutInvoiceStorage) || !drafts.data)
+      return;
     const wanted = id ?? "new";
     if (loadedFor === wanted) return;
-    const found = id ? documents.data.find((d) => d.id === id) : undefined;
+    const savedDocuments = documents.data ?? [];
+    const found = id ? savedDocuments.find((d) => d.id === id) : undefined;
     if (id && !found && documents.isFetching) return;
     const draft = id
       ? drafts.data.find((candidate) => candidate.id === id && candidate.type === type)
       : [...drafts.data]
           .filter(
             (candidate) =>
-              candidate.type === type &&
-              !documents.data?.some((saved) => saved.id === candidate.id),
+              candidate.type === type && !savedDocuments.some((saved) => saved.id === candidate.id),
           )
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     let recoveredDraft = false;
@@ -123,23 +150,34 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     } else {
       if (id) toast.error("That document is no longer saved here. A new one has been started.");
       setDoc(
-        createBlankDocument(
-          type,
-          settings.data,
-          documents.data.map((d) => d.number),
-        ),
+        createBlankDocument(type, settings.data, [
+          ...savedDocuments.map((d) => d.number),
+          ...drafts.data
+            .filter((candidate) => candidate.type === type)
+            .map((candidate) => candidate.document.number),
+        ]),
       );
       setIsSaved(false);
       setAutosaveStatus("idle");
     }
     setDirty(recoveredDraft);
     setLoadedFor(wanted);
-  }, [id, type, label, loadedFor, settings.data, documents.data, documents.isFetching, drafts.data]);
+  }, [
+    id,
+    type,
+    label,
+    loadedFor,
+    settings.data,
+    documents.data,
+    documents.isFetching,
+    canComposeWithoutInvoiceStorage,
+    drafts.data,
+  ]);
 
   const persistDraft = useCallback(
     (current: DocumentRecord) => {
       setAutosaveStatus("saving");
-      saveDraft.mutate(
+      saveDraftMutation(
         {
           id: current.id,
           type: current.type,
@@ -155,8 +193,11 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
         },
       );
     },
-    [saveDraft.mutate],
+    [saveDraftMutation],
   );
+  documentRef.current = doc;
+  dirtyRef.current = dirty;
+  persistDraftRef.current = persistDraft;
 
   useEffect(() => {
     if (!doc || !dirty) return;
@@ -165,13 +206,26 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     return () => window.clearTimeout(timer);
   }, [doc, dirty, persistDraft]);
 
-  if (documents.isError || settings.isError) {
+  useEffect(() => {
+    const flushDraft = () => {
+      if (dirtyRef.current && documentRef.current) {
+        persistDraftRef.current(documentRef.current);
+      }
+    };
+    window.addEventListener("pagehide", flushDraft);
+    return () => {
+      window.removeEventListener("pagehide", flushDraft);
+      flushDraft();
+    };
+  }, []);
+
+  if ((documents.isError && !canComposeWithoutInvoiceStorage) || settings.isError) {
     const error = documents.error ?? settings.error;
     return (
       <div className="space-y-5">
         <PageTitle icon={ICONS[type]}>{label}</PageTitle>
         <p role="alert" className="text-sm text-destructive">
-          {error instanceof Error ? error.message : "The document could not be loaded."}
+          {loadErrorMessage(error)}
         </p>
       </div>
     );
@@ -207,13 +261,19 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   };
 
   const createNewDocument = async () => {
-    const fresh = await documents.refetch();
+    const [freshDocuments, freshDrafts] = await Promise.all([
+      canComposeWithoutInvoiceStorage
+        ? Promise.resolve(documents.data ?? [])
+        : documents.refetch().then((result) => result.data ?? []),
+      drafts.refetch().then((result) => result.data ?? []),
+    ]);
     setDoc(
-      createBlankDocument(
-        type,
-        company,
-        (fresh.data ?? []).map((d) => d.number),
-      ),
+      createBlankDocument(type, company, [
+        ...freshDocuments.map((d) => d.number),
+        ...freshDrafts
+          .filter((candidate) => candidate.type === type)
+          .map((candidate) => candidate.document.number),
+      ]),
     );
     setIsSaved(false);
     setDirty(false);
@@ -291,6 +351,10 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
 
   saveAction.current = save;
   printAction.current = openPdf;
+  newAction.current = startNew;
+  draftAction.current = () => {
+    if (dirty) persistDraft(doc);
+  };
 
   const importJson = async (file: File | undefined) => {
     if (!file) return;
@@ -319,7 +383,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   };
 
   const applyScan = (fields: ExtractedFields) => {
-    replace(applyExtraction(doc, fields, { keepNumber: true }));
+    replace(applyExtraction(doc, fields, { keepNumber: false }));
     setScanFile(null);
     toast.success("Form filled from the file. Review it, then save.");
   };
@@ -341,6 +405,30 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     <div className="grid items-start gap-6 xl:grid-cols-2">
       <div className="min-w-0 space-y-5">
         <PageTitle icon={ICONS[type]}>{label}</PageTitle>
+
+        {invoiceStorageError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+          >
+            <div className="min-w-0">
+              <p className="font-semibold text-destructive">Invoice storage is unavailable</p>
+              <p className="mt-1 text-muted-foreground">
+                You can prepare this invoice, save a local recovery draft, and download its PDF.
+                Saving to the invoice database and opening saved invoices are unavailable until
+                storage is restored. {loadErrorMessage(invoiceStorageError)}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void documents.refetch()}
+              disabled={documents.isFetching}
+            >
+              {documents.isFetching ? <Loader2 className="animate-spin" /> : "Retry"}
+            </Button>
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={startNew}>
@@ -367,7 +455,12 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
           <Button type="button" variant="outline" onClick={() => scanInput.current?.click()}>
             <ImageUp /> Import Data from Image
           </Button>
-          <Button type="button" variant="outline" onClick={() => setExistingOpen(true)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setExistingOpen(true)}
+            disabled={!!invoiceStorageError}
+          >
             <History /> Use Existing Data
           </Button>
           <input
@@ -414,12 +507,21 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
                     ? `${doc.number} has changes that are not saved.`
                     : `Saved as ${doc.number}.`}
           </p>
-          <Button type="button" onClick={save} disabled={saveMutation.isPending}>
+          <Button
+            type="button"
+            onClick={save}
+            disabled={saveMutation.isPending || !!invoiceStorageError}
+          >
             {saveMutation.isPending ? <Loader2 className="animate-spin" /> : <Save />} Save
           </Button>
         </div>
 
-        <DocumentForm doc={doc} isSaved={isSaved} onChange={change} />
+        <DocumentForm
+          doc={doc}
+          isSaved={isSaved}
+          saveUnavailable={!!invoiceStorageError}
+          onChange={change}
+        />
       </div>
 
       <LivePreview
@@ -433,6 +535,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
 
       <ExtractionDialog
         file={scanFile}
+        type={type}
         settings={company}
         onApply={applyScan}
         onClose={() => setScanFile(null)}

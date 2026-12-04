@@ -1,12 +1,18 @@
-import { describe, expect, it } from "vitest";
-import { mapInvoiceRow } from "@/services/invoiceService";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { listInvoices, mapInvoiceRow } from "@/services/invoiceService";
 import type { Database } from "@/types/database";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe("Supabase invoice mapping", () => {
   it("preserves separate invoice references, customer contact details, and legacy aggregate costs", () => {
     const invoice: Database["public"]["Tables"]["invoices"]["Row"] = {
       id: "c4e047ed-2df8-4370-8d75-9b2b15efdb3c",
-      owner_user_id: "8a8ca730-89d1-4b9e-953c-f9d372b31045",
+      owner_id: "8a8ca730-89d1-4b9e-953c-f9d372b31045",
+      company_id: "d42c24df-58a8-4d55-ae16-35b953e7b6f0",
       invoice_number: "INV-001",
       invoice_date: "2026-12-01",
       due_date: null,
@@ -54,6 +60,17 @@ describe("Supabase invoice mapping", () => {
       costBeforeVat: 60,
       status: "finalized",
       items: [{ unitCost: null, unitPrice: 50, qty: 2 }],
+    });
+  });
+
+  describe("invoice database operation gate", () => {
+    it("does not make Supabase requests before invoice schema and RLS approval", async () => {
+      vi.stubEnv("VITE_SUPABASE_INVOICE_OPERATIONS_ENABLED", "false");
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(listInvoices()).rejects.toThrow("disabled until the company-based schema");
+      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 });

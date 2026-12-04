@@ -1,10 +1,5 @@
-import type {
-  ExtractedFields,
-  ExtractedItem,
-  OwnCompany,
-  TextLine,
-  TextSegment,
-} from "./types";
+import type { ExtractedFields, ExtractedItem, OwnCompany, TextLine, TextSegment } from "./types";
+import type { DocType } from "@/types";
 
 /** Segments on one line are joined with this gap so regexes can stop at column boundaries. */
 const GAP = "   ";
@@ -50,6 +45,13 @@ const fullYear = (y: number) => (y < 100 ? 2000 + y : y);
 
 function toIso(y: number, m: number, d: number): string {
   if (m < 1 || m > 12 || d < 1 || d > 31) return "";
+  const date = new Date(Date.UTC(fullYear(y), m - 1, d));
+  if (
+    date.getUTCFullYear() !== fullYear(y) ||
+    date.getUTCMonth() !== m - 1 ||
+    date.getUTCDate() !== d
+  )
+    return "";
   return `${fullYear(y)}-${pad(m)}-${pad(d)}`;
 }
 
@@ -58,9 +60,9 @@ export function parseDate(raw: string): string {
   const value = raw.trim();
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
   if (m) return toIso(Number(m[1]), Number(m[2]), Number(m[3]));
-  m = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})$/.exec(value);
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/.exec(value);
   if (m) return toIso(Number(m[3]), Number(m[2]), Number(m[1]));
-  m = /^(\d{1,2})(?:st|nd|rd|th)?[\s\-]+([a-z]+)\.?,?[\s\-]+(\d{2,4})$/i.exec(value);
+  m = /^(\d{1,2})(?:st|nd|rd|th)?[\s-]+([a-z]+)\.?,?[\s-]+(\d{2,4})$/i.exec(value);
   if (m) {
     const month = MONTHS.indexOf((m[2] ?? "").slice(0, 3).toLowerCase()) + 1;
     return toIso(Number(m[3]), month, Number(m[1]));
@@ -84,8 +86,10 @@ const TABLE_END_RE =
   /^(?:sub\s*-?\s*total|total|grand\s*total|net\s*total|vat|amount\s+in\s+words|terms|additional|notes?\b|remarks|delivered\s+by|received\s+by|prepared\s+by|authori[sz]ed|bank\s+details|payment\s+terms|for\s+\S)/i;
 const CUSTOMER_LABEL_RE =
   /(bill(?:ed)?\s*to|deliver(?:ed)?\s*to|ship(?:ped)?\s*to|sold\s*to|quotation\s*to|quote\s*to|invoice(?:d)?\s*to|customer|client|buyer|consignee|m\/s)/i;
-const LOCATION_LABEL_RE = /(delivery\s*(?:location|address|site)|site\s*(?:location|address)|ship(?:ping)?\s*address)/i;
-const COMPANY_SUFFIX_RE = /^(?:l\.?l\.?c\.?|pjsc|psc|fze|fzco|fz-?llc|ltd\.?|co\.?|est\.?|inc\.?|company|services\s+l\.?l\.?c\.?)$/i;
+const LOCATION_LABEL_RE =
+  /(delivery\s*(?:location|address|site)|site\s*(?:location|address)|ship(?:ping)?\s*address)/i;
+const COMPANY_SUFFIX_RE =
+  /^(?:l\.?l\.?c\.?|pjsc|psc|fze|fzco|fz-?llc|ltd\.?|co\.?|est\.?|inc\.?|company|services\s+l\.?l\.?c\.?)$/i;
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -104,7 +108,10 @@ function readColumn(lines: TextLine[], labelRe: RegExp, stopAt: number): string[
   for (let i = 0; i < Math.min(lines.length, stopAt); i++) {
     const segments = lines[i]?.segments ?? [];
     const index = segments.findIndex(
-      (s) => labelRe.test(s.text) && s.text.length < 48 && !/delivered\s+by|supplier|seller/i.test(s.text),
+      (s) =>
+        labelRe.test(s.text) &&
+        s.text.length < 48 &&
+        !/delivered\s+by|supplier|seller/i.test(s.text),
     );
     const label = segments[index];
     if (!label) continue;
@@ -112,11 +119,18 @@ function readColumn(lines: TextLine[], labelRe: RegExp, stopAt: number): string[
     const right = segments[index + 1]?.x0 ?? 2;
     const out: string[] = [];
     // A value on the heading's own line, after the colon ("Customer: ACME LLC").
-    const inline = clean(label.text.replace(labelRe, "").replace(/^[\s()a-z]*:/i, "").replace(/^[\s:.\-–)(]+/, ""));
+    const inline = clean(
+      label.text
+        .replace(labelRe, "")
+        .replace(/^[\s()a-z]*:/i, "")
+        .replace(/^[\s:.\-–)(]+/, ""),
+    );
     if (inline && /:/.test(label.text)) out.push(inline);
     let misses = 0;
     for (let j = i + 1; j < Math.min(lines.length, stopAt) && out.length < 8; j++) {
-      const inColumn = (lines[j]?.segments ?? []).filter((s) => s.x0 >= left && s.x0 < right - 0.005);
+      const inColumn = (lines[j]?.segments ?? []).filter(
+        (s) => s.x0 >= left && s.x0 < right - 0.005,
+      );
       if (!inColumn.length) {
         misses += 1;
         if (misses >= 2 || out.length === 0) break;
@@ -163,7 +177,6 @@ function parseRow(text: string, hasPrice: boolean, hasCode: boolean): ParsedRow 
     amount = used[2] ?? 0;
   } else if (used.length === 2) {
     unitPrice = used[1] ?? 0;
-    amount = qty * unitPrice;
   }
   let code = "";
   const first = head[0] ?? "";
@@ -172,7 +185,7 @@ function parseRow(text: string, hasPrice: boolean, hasCode: boolean): ParsedRow 
     code = first;
     head.shift();
   }
-  return { item: { code, description: head.join(" "), qty, uom, unitPrice }, amount };
+  return { item: { code, description: head.join(" "), qty, uom, unitPrice, amount }, amount };
 }
 
 function parseItems(lines: TextLine[]): { items: ExtractedItem[]; start: number; end: number } {
@@ -212,8 +225,13 @@ function parseItems(lines: TextLine[]): { items: ExtractedItem[]; start: number;
   }
   // Text left over after the last row belongs to it.
   const last = rows[rows.length - 1];
-  if (last && pending.length) last.item.description = clean(`${last.item.description} ${pending.join(" ")}`);
-  return { items: rows.map((r) => r.item).filter((item) => item.description || item.code), start, end };
+  if (last && pending.length)
+    last.item.description = clean(`${last.item.description} ${pending.join(" ")}`);
+  return {
+    items: rows.map((r) => r.item).filter((item) => item.description || item.code),
+    start,
+    end,
+  };
 }
 
 const lastNumber = (text: string): number => {
@@ -225,6 +243,7 @@ const lastNumber = (text: string): number => {
 const emptyFields = (): ExtractedFields => ({
   number: "",
   date: "",
+  dueDate: "",
   poNumber: "",
   reference: "",
   paymentTerms: "",
@@ -241,21 +260,32 @@ const emptyFields = (): ExtractedFields => ({
   subtotal: 0,
   vat: 0,
   total: 0,
+  vatPercent: 0,
+  discount: 0,
 });
 
 const VALUE = "\\s*[:\\-–#.]*\\s*";
 const TO_GAP = "(.+?)(?:\\s{3,}|$)";
 
 /** Reads document fields out of positioned text lines. Pure: no I/O, safe to unit test. */
-export function parseDocument(lines: TextLine[], own: OwnCompany): ExtractedFields {
+export function parseDocument(
+  lines: TextLine[],
+  own: OwnCompany,
+  type: DocType = "tax_invoice",
+): ExtractedFields {
   const fields = emptyFields();
   const texts = lines.map(lineText);
   const hasDigit = (v: string) => /\d/.test(v);
+  const numberLabels: Record<DocType, string> = {
+    tax_invoice: "(?:tax\\s*)?invoice",
+    quotation: "(?:quotation|quote)",
+    delivery_note: "(?:delivery\\s*note|dn)",
+  };
 
   fields.number = firstMatch(
     texts,
     new RegExp(
-      `(?:delivery\\s*note|tax\\s*invoice|invoice|quotation|quote|dn|document|doc)\\s*(?:no\\.?|number|num\\.?|#)${VALUE}([A-Za-z0-9][\\w\\-/]*)`,
+      `(?:${numberLabels[type]}|document|doc)\\s*(?:no\\.?|number|num\\.?|#)${VALUE}([A-Za-z0-9][\\w\\-/]*)`,
       "i",
     ),
     hasDigit,
@@ -270,20 +300,42 @@ export function parseDocument(lines: TextLine[], own: OwnCompany): ExtractedFiel
   );
   const reference = firstMatch(
     texts,
-    new RegExp(`\\bref(?:erence)?\\.?\\s*(?:no\\.?|number|#)?${VALUE}([A-Za-z0-9][\\w\\-/]{2,})`, "i"),
+    new RegExp(
+      `\\bref(?:erence)?\\.?\\s*(?:no\\.?|number|#)?${VALUE}([A-Za-z0-9][\\w\\-/]{2,})`,
+      "i",
+    ),
     hasDigit,
   );
   fields.reference = reference === fields.poNumber ? "" : reference;
 
+  const dateLines = texts.filter((t) => !/signature|due\s*date/i.test(t));
   const dated = firstMatch(
-    texts.filter((t) => !/signature/i.test(t)),
-    new RegExp(`date${VALUE}${DATE_RE.source}`, "i"),
+    dateLines,
+    new RegExp(
+      `(?:invoice|document|quotation|quote|delivery)?\\s*date${VALUE}${DATE_RE.source}`,
+      "i",
+    ),
   );
-  fields.date = parseDate(dated) || parseDate(firstMatch(texts, DATE_RE));
+  fields.date = parseDate(dated) || parseDate(firstMatch(dateLines, DATE_RE));
+  if (type === "tax_invoice") {
+    fields.dueDate = parseDate(
+      firstMatch(texts, new RegExp(`due\\s*date${VALUE}${DATE_RE.source}`, "i")),
+    );
+  }
 
-  fields.validity = firstMatch(texts, new RegExp(`valid(?:ity)?(?:\\s*(?:period|until|till))?\\s*:\\s*${TO_GAP}`, "i"));
-  fields.paymentTerms = firstMatch(texts, new RegExp(`payment(?:\\s*terms?)?\\s*:\\s*${TO_GAP}`, "i"));
-  if (!fields.paymentTerms) {
+  if (type === "quotation") {
+    fields.validity = firstMatch(
+      texts,
+      new RegExp(`valid(?:ity)?(?:\\s*(?:period|until|till))?\\s*:\\s*${TO_GAP}`, "i"),
+    );
+  }
+  if (type !== "delivery_note") {
+    fields.paymentTerms = firstMatch(
+      texts,
+      new RegExp(`payment(?:\\s*terms?)?\\s*:\\s*${TO_GAP}`, "i"),
+    );
+  }
+  if (type !== "delivery_note" && !fields.paymentTerms) {
     const at = texts.findIndex((t) => /^payment\s*terms?\s*:?\s*$/i.test(clean(t)));
     const next = at >= 0 ? clean(lines[at + 1]?.segments[0]?.text ?? "") : "";
     if (next && !TABLE_END_RE.test(next)) fields.paymentTerms = next;
@@ -294,13 +346,19 @@ export function parseDocument(lines: TextLine[], own: OwnCompany): ExtractedFiel
   const beforeTable = table.start >= 0 ? table.start : lines.length;
 
   // Customer block: name, address lines, and any TRN / contact rows inside it.
-  const block = readColumn(lines, CUSTOMER_LABEL_RE, beforeTable).filter((l) => norm(l) !== norm(own.name));
+  const block = readColumn(lines, CUSTOMER_LABEL_RE, beforeTable).filter(
+    (l) => norm(l) !== norm(own.name),
+  );
   const address: string[] = [];
   for (const [index, raw] of block.entries()) {
     const line = clean(raw);
     const trn = /\b(\d{15})\b/.exec(line)?.[1];
     const email = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(line)?.[0];
-    if (/^(?:trn|tax\s*reg|vat\s*(?:no|reg))/i.test(line) || (trn && line.length < 40)) {
+    if (
+      /^(?:(?:customer|client|buyer)\s*)?(?:trn|tax\s*(?:registration|reg|id)|vat\s*(?:registration|reg|no)|registration\s*no)\b/i.test(
+        line,
+      )
+    ) {
       if (trn && trn !== own.trn) fields.customerTrn = trn;
     } else if (email) {
       if (email.toLowerCase() !== own.email.toLowerCase()) fields.customerEmail = email;
@@ -311,7 +369,11 @@ export function parseDocument(lines: TextLine[], own: OwnCompany): ExtractedFiel
       if (phone && norm(phone) !== norm(own.phone)) fields.customerPhone = clean(phone);
     } else if (index === 0) {
       fields.customerName = line;
-    } else if (index === 1 && !address.length && (COMPANY_SUFFIX_RE.test(line) || (line.length <= 6 && !/[\d,]/.test(line)))) {
+    } else if (
+      index === 1 &&
+      !address.length &&
+      (COMPANY_SUFFIX_RE.test(line) || (line.length <= 6 && !/[\d,]/.test(line)))
+    ) {
       // A company name wrapped onto a second line ("... Authority" / "PJSC").
       fields.customerName = `${fields.customerName} ${line}`;
     } else {
@@ -319,15 +381,12 @@ export function parseDocument(lines: TextLine[], own: OwnCompany): ExtractedFiel
     }
   }
   fields.customerAddress = address.filter(Boolean).join(", ");
-  fields.deliveryLocation = readColumn(lines, LOCATION_LABEL_RE, beforeTable).join(", ");
-
-  if (!fields.customerTrn) {
-    const all = texts.flatMap((t) => t.match(/\b\d{15}\b/g) ?? []);
-    fields.customerTrn = all.find((trn) => trn !== own.trn) ?? "";
+  if (type === "delivery_note") {
+    fields.deliveryLocation = readColumn(lines, LOCATION_LABEL_RE, beforeTable).join(", ");
   }
 
-  // Totals, read from the lines after the table.
-  for (const text of texts.slice(table.end >= 0 ? table.end : 0)) {
+  // Totals, read from the lines after the table only on priced documents.
+  for (const text of type === "delivery_note" ? [] : texts.slice(table.end >= 0 ? table.end : 0)) {
     const part = (re: RegExp) => {
       const m = re.exec(text);
       return m ? lastNumber(text.slice(m.index).split(/\s{3,}(?=[A-Za-z])/)[0] ?? "") : 0;
@@ -335,15 +394,30 @@ export function parseDocument(lines: TextLine[], own: OwnCompany): ExtractedFiel
     if (!fields.subtotal) fields.subtotal = part(/sub\s*-?\s*total/i);
     if (!fields.vat) fields.vat = part(/\bvat\b(?!\s*is)/i);
     if (!fields.total) fields.total = part(/(?:grand|net)\s*total|total\s*amount|amount\s*due/i);
+    if (!fields.vatPercent) {
+      const vatRate = /\bvat\b[^0-9]{0,20}(\d{1,2}(?:\.\d+)?)\s*%/i.exec(text)?.[1];
+      if (vatRate) fields.vatPercent = Number(vatRate);
+    }
+    if (!fields.discount) fields.discount = part(/\bdiscount(?:\s+amount)?\b/i);
   }
 
   // Terms & conditions / additional instructions.
-  const notesAt = texts.findIndex((t) => /^(?:terms\s*(?:&|and)\s*conditions|additional\s+instructions|notes|remarks)\s*:?\s*$/i.test(clean(t)));
+  const notesAt = texts.findIndex((t) =>
+    /^(?:terms\s*(?:&|and)\s*conditions|additional\s+instructions|notes|remarks)\s*:?\s*$/i.test(
+      clean(t),
+    ),
+  );
   if (notesAt >= 0) {
     const notes: string[] = [];
     for (const text of texts.slice(notesAt + 1)) {
       const line = clean(text).replace(/^[•\-*·▪■]\s*/, "");
-      if (!line || /^(?:for\s|delivered\s+by|received\s+by|accepted\s+by|authori[sz]ed|bank\s+details|payment\s+terms\s*:?\s*$|name\s*:|date\s*:)/i.test(line)) break;
+      if (
+        !line ||
+        /^(?:for\s|delivered\s+by|received\s+by|accepted\s+by|authori[sz]ed|bank\s+details|payment\s+terms\s*:?\s*$|name\s*:|date\s*:)/i.test(
+          line,
+        )
+      )
+        break;
       notes.push(line);
       if (notes.length >= 12) break;
     }
@@ -355,9 +429,26 @@ export function parseDocument(lines: TextLine[], own: OwnCompany): ExtractedFiel
 /** How many separate things were recognised — used to tell the user what was found. */
 export function countFound(fields: ExtractedFields): number {
   const strings = [
-    fields.number, fields.date, fields.poNumber, fields.reference, fields.paymentTerms,
-    fields.validity, fields.customerName, fields.customerAddress, fields.customerTrn,
-    fields.customerAttention, fields.customerPhone, fields.customerEmail, fields.deliveryLocation,
+    fields.number,
+    fields.date,
+    fields.dueDate,
+    fields.poNumber,
+    fields.reference,
+    fields.paymentTerms,
+    fields.validity,
+    fields.customerName,
+    fields.customerAddress,
+    fields.customerTrn,
+    fields.customerAttention,
+    fields.customerPhone,
+    fields.customerEmail,
+    fields.deliveryLocation,
   ];
-  return strings.filter(Boolean).length + fields.items.length;
+  return (
+    strings.filter(Boolean).length +
+    fields.items.length +
+    [fields.subtotal, fields.vat, fields.total, fields.vatPercent, fields.discount].filter(
+      (value) => value > 0,
+    ).length
+  );
 }

@@ -47,10 +47,11 @@ const toNumber = (value: string) => (value === "" ? 0 : Number(value) || 0);
 interface Props {
   doc: DocumentRecord;
   isSaved: boolean;
+  saveUnavailable?: boolean;
   onChange: (patch: Partial<DocumentRecord>) => void;
 }
 
-export function DocumentForm({ doc, isSaved, onChange }: Props) {
+export function DocumentForm({ doc, isSaved, saveUnavailable = false, onChange }: Props) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const priced = doc.type !== "delivery_note";
   const isInvoice = doc.type === "tax_invoice";
@@ -81,7 +82,11 @@ export function DocumentForm({ doc, isSaved, onChange }: Props) {
             label={NUMBER_LABEL[doc.type]}
             htmlFor="doc-number"
             hint={
-              isSaved ? undefined : "Next number — confirmed when you save. Type to enter your own."
+              isSaved
+                ? undefined
+                : saveUnavailable
+                  ? "Temporary number — verify it before issuing the PDF."
+                  : "Next number — confirmed when you save. Type to enter your own."
             }
           >
             <Input

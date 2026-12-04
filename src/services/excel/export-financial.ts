@@ -11,6 +11,7 @@ import { documentTotals, formatMonth, round2 } from "@/services/calc";
 import {
   enableTableFilter,
   reportFormats,
+  styleExecutiveSummary,
   styleReportSheet,
   styleTableHeader,
   styleTableRows,
@@ -75,10 +76,10 @@ function finishSheet(
         columnKey.includes(word),
       )
     ) {
-      numFmt = reportFormats.money;
+      numFmt = reportFormats.money(settings.currency);
     }
     if (numFmt) {
-      for (let row = headerRow + 1; row <= lastDataRow; row += 1)
+      for (let row = headerRow + 1; row <= sheet.rowCount; row += 1)
         sheet.getCell(row, column).numFmt = numFmt;
     }
   }
@@ -111,7 +112,11 @@ export async function addCompanyLogo(
       ...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)),
     );
   }
-  const imageId = workbook.addImage({ base64: btoa(binary), extension });
+  const mimeType = extension === "png" ? "image/png" : "image/jpeg";
+  const imageId = workbook.addImage({
+    base64: `data:${mimeType};base64,${btoa(binary)}`,
+    extension,
+  });
   const sheet = workbook.getWorksheet("Executive Summary");
   sheet?.addImage(imageId, "G1:I4");
 }
@@ -162,8 +167,9 @@ export async function buildFinancialWorkbook(
       period,
       settings,
     );
+    styleExecutiveSummary(summary, 7, 14);
     for (const rowNumber of [8, 9, 10, 11, 12])
-      summary.getCell(rowNumber, 2).numFmt = reportFormats.money;
+      summary.getCell(rowNumber, 2).numFmt = reportFormats.money(settings.currency);
     summary.getCell(13, 2).numFmt = reportFormats.percent;
   }
 
@@ -369,7 +375,9 @@ export async function buildInvoiceWorkbook(
     period,
     settings,
   );
-  for (const rowNumber of [8, 9, 10]) summary.getCell(rowNumber, 2).numFmt = reportFormats.money;
+  styleExecutiveSummary(summary, 7, 10);
+  for (const rowNumber of [8, 9, 10])
+    summary.getCell(rowNumber, 2).numFmt = reportFormats.money(settings.currency);
   const sheet = workbook.addWorksheet("Tax Invoices");
   const headers = [
     "Invoice number",
@@ -392,7 +400,9 @@ export async function buildInvoiceWorkbook(
   );
   sheet.addRow(headers);
   styleTableHeader(sheet, 6, headers.length);
-  for (const invoice of finalized) {
+  for (const invoice of finalized
+    .slice()
+    .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number))) {
     const totals = documentTotals(invoice);
     sheet.addRow([
       invoice.number,
@@ -405,9 +415,28 @@ export async function buildInvoiceWorkbook(
       "Finalized",
     ]);
   }
-  const lastRow = Math.max(sheet.rowCount, 6);
-  styleTableRows(sheet, 7, lastRow, headers.length);
-  enableTableFilter(sheet, 6, lastRow, headers.length);
+  const lastDataRow = Math.max(sheet.rowCount, 6);
+  const lastFilterRow = lastDataRow;
+  if (finalized.length) {
+    const totalRow = sheet.addRow(["TOTAL", null, null, null, null, null, null, null]);
+    for (const column of [5, 6, 7]) {
+      const letter = sheet.getColumn(column).letter;
+      totalRow.getCell(column).value = {
+        formula: `SUM(${letter}7:${letter}${lastDataRow})`,
+      };
+    }
+    styleTableRows(sheet, 7, totalRow.number, headers.length, totalRow.number);
+    for (const column of [5, 6, 7])
+      totalRow.getCell(column).numFmt = reportFormats.money(settings.currency);
+  } else {
+    styleTableRows(sheet, 7, lastDataRow, headers.length);
+  }
+  enableTableFilter(sheet, 6, lastFilterRow, headers.length);
+  for (let row = 7; row <= lastDataRow; row += 1) {
+    sheet.getCell(row, 2).numFmt = reportFormats.date;
+    for (const column of [5, 6, 7])
+      sheet.getCell(row, column).numFmt = reportFormats.money(settings.currency);
+  }
   await addCompanyLogo(workbook, settings);
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], { type: MIME });
@@ -447,8 +476,9 @@ export async function buildDocumentRegisterWorkbook(
     period,
     settings,
   );
-  summary.getCell(11, 2).numFmt = reportFormats.money;
-  summary.getCell(12, 2).numFmt = reportFormats.money;
+  styleExecutiveSummary(summary, 7, 12);
+  summary.getCell(11, 2).numFmt = reportFormats.money(settings.currency);
+  summary.getCell(12, 2).numFmt = reportFormats.money(settings.currency);
   const sheet = workbook.addWorksheet("Selected Documents");
   const headers = [
     "Type",
@@ -471,7 +501,9 @@ export async function buildDocumentRegisterWorkbook(
   );
   sheet.addRow(headers);
   styleTableHeader(sheet, 6, headers.length);
-  for (const document of documents) {
+  for (const document of documents
+    .slice()
+    .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number))) {
     const totals = documentTotals(document);
     sheet.addRow([
       document.type.replace("_", " "),
@@ -487,6 +519,11 @@ export async function buildDocumentRegisterWorkbook(
   const lastRow = Math.max(sheet.rowCount, 6);
   styleTableRows(sheet, 7, lastRow, headers.length);
   enableTableFilter(sheet, 6, lastRow, headers.length);
+  for (let row = 7; row <= lastRow; row += 1) {
+    sheet.getCell(row, 3).numFmt = reportFormats.date;
+    for (const column of [7, 8])
+      sheet.getCell(row, column).numFmt = reportFormats.money(settings.currency);
+  }
   await addCompanyLogo(workbook, settings);
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], { type: MIME });

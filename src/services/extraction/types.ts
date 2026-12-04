@@ -15,12 +15,14 @@ export interface ExtractedItem {
   qty: number;
   uom: string;
   unitPrice: number;
+  amount: number;
 }
 
 /** Everything the parser could find. Empty string / 0 / [] means "not found". */
 export interface ExtractedFields {
   number: string;
   date: string;
+  dueDate: string;
   poNumber: string;
   reference: string;
   paymentTerms: string;
@@ -37,6 +39,8 @@ export interface ExtractedFields {
   subtotal: number;
   vat: number;
   total: number;
+  vatPercent: number;
+  discount: number;
 }
 
 /** Details of the user's own company, so they are not mistaken for the customer's. */

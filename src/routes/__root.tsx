@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
   type ErrorComponentProps,
-  redirect,
+  useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
@@ -15,8 +15,12 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "@/components/layout/AppShell";
+import { LoginPage } from "@/components/auth/LoginPage";
 import { Toaster } from "@/components/ui/sonner";
-import { isAuthenticated } from "@/services/temporary-auth";
+import { toast } from "sonner";
+import { useAuth } from "@/hooks/auth-context";
+import { AuthProvider } from "@/hooks/use-auth";
+import { canAccessApplication, signOut } from "@/services/auth";
 
 function NotFoundComponent() {
   return (
@@ -79,11 +83,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  beforeLoad: ({ location }) => {
-    if (location.pathname !== "/login" && !isAuthenticated()) {
-      throw redirect({ to: "/login" });
-    }
-  },
   shouldReload: true,
   head: () => ({
     // Replace these placeholders with the app's name and description when first building the app.
@@ -143,19 +142,172 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      {pathname === "/login" ? (
-        <Outlet />
-      ) : (
-        <AppShell>
-          <Outlet />
-        </AppShell>
-      )}
+      <AuthProvider>
+        <AuthenticatedRoutes />
+      </AuthProvider>
       <Toaster position="top-right" richColors />
     </QueryClientProvider>
+  );
+}
+
+function AuthLoading({ message = "Verifying your account…" }: { message?: string }) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#F4F6FA] px-5">
+      <div className="text-center">
+        <span className="mx-auto block size-8 animate-spin rounded-full border-4 border-[#142D70]/15 border-t-[#FFA51F]" />
+        <p className="mt-4 text-sm font-medium text-[#142D70]">{message}</p>
+      </div>
+    </main>
+  );
+}
+
+function AuthNotice({
+  title,
+  description,
+  email,
+  error,
+  retry,
+}: {
+  title: string;
+  description: string;
+  email?: string | undefined;
+  error?: string | null;
+  retry?: () => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#F4F6FA] px-5 py-10">
+      <section className="w-full max-w-lg rounded-2xl border border-[#E8ECF3] bg-white p-8 text-center shadow-[0_24px_70px_rgba(20,45,112,0.09)]">
+        <div className="mx-auto grid size-14 place-items-center rounded-full bg-[#FFF2DB] text-2xl font-bold text-[#142D70]">
+          !
+        </div>
+        <h1 className="mt-5 font-display text-2xl font-semibold text-[#142D70]">{title}</h1>
+        <p className="mt-3 text-sm leading-6 text-[#68758E]">{description}</p>
+        {email && <p className="mt-2 text-sm font-semibold text-[#142D70]">{email}</p>}
+        {error && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-left text-xs text-red-700"
+          >
+            {error}
+          </p>
+        )}
+        <div className="mt-6 flex justify-center gap-3">
+          {retry && (
+            <button
+              type="button"
+              onClick={retry}
+              className="rounded-lg bg-[#142D70] px-4 py-2 text-sm font-semibold text-white"
+            >
+              Try again
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await signOut();
+                await navigate({ to: "/login" });
+              } catch (reason) {
+                toast.error(reason instanceof Error ? reason.message : "Could not sign out.");
+              }
+            }}
+            className="rounded-lg border border-[#DDE3ED] px-4 py-2 text-sm font-semibold text-[#142D70]"
+          >
+            Sign out
+          </button>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function AuthenticatedRoutes() {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const search = useRouterState({ select: (state) => state.location.searchStr });
+  const isLoginPage = pathname === "/login";
+  const isPasswordRecovery = isLoginPage && new URLSearchParams(search).has("reset");
+
+  useEffect(() => {
+    if (
+      !auth.loading &&
+      auth.session &&
+      auth.access?.approvalStatus === "approved" &&
+      isLoginPage
+    ) {
+      void navigate({ to: "/" });
+    } else if (!auth.loading && !auth.session && !isLoginPage) {
+      void navigate({ to: "/login" });
+    }
+  }, [auth.loading, auth.session, auth.access, isLoginPage, navigate]);
+
+  if (!auth.configured) {
+    return isLoginPage ? (
+      <Outlet />
+    ) : (
+      <AuthNotice
+        title="Authentication is not configured"
+        description="Set the Supabase project URL and public anon key to continue."
+      />
+    );
+  }
+  if (isPasswordRecovery && auth.session && !auth.loading) return <Outlet />;
+  if (auth.loading) return <AuthLoading />;
+  if (auth.error) {
+    return (
+      <AuthNotice
+        title="We couldn't verify your access"
+        description="Access remains blocked until your account status can be verified."
+        error={auth.error}
+        retry={() => void auth.refreshAccess()}
+      />
+    );
+  }
+  if (!auth.session) return isLoginPage ? <Outlet /> : <LoginPage />;
+
+  if (!auth.access || auth.access.approvalStatus === "pending") {
+    return (
+      <AuthNotice
+        title="Approval pending"
+        description="Your account is registered. An administrator must approve your access before you can open company documents."
+        email={auth.session.user.email}
+      />
+    );
+  }
+  if (auth.access.approvalStatus === "rejected") {
+    return (
+      <AuthNotice
+        title="Access not approved"
+        description="An administrator has declined this account. Company documents remain unavailable."
+        email={auth.session.user.email}
+      />
+    );
+  }
+  if (auth.access.approvalStatus === "suspended") {
+    return (
+      <AuthNotice
+        title="Account suspended"
+        description="This account is currently suspended. Contact a company administrator for assistance."
+        email={auth.session.user.email}
+      />
+    );
+  }
+  if (!canAccessApplication(auth.access)) {
+    return (
+      <AuthNotice
+        title="Access unavailable"
+        description="Your company membership could not be verified. No company data has been loaded."
+      />
+    );
+  }
+  if (isLoginPage) return <AuthLoading message="Opening your workspace…" />;
+  return (
+    <AppShell>
+      <Outlet />
+    </AppShell>
   );
 }

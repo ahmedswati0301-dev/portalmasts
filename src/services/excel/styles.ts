@@ -2,8 +2,10 @@ import type { Worksheet } from "exceljs";
 
 const NAVY = "203864";
 const ORANGE = "F4A340";
-const GREY = "F1F3F5";
-const BORDER = "D7DEE8";
+const PALE_BLUE = "EEF3F9";
+const PALE_ORANGE = "FFF4E5";
+const GREY = "F5F7FA";
+const BORDER = "D9E1EC";
 
 export function styleReportSheet(
   sheet: Worksheet,
@@ -23,13 +25,27 @@ export function styleReportSheet(
     sheet.mergeCells(`A${rowNumber}:${end}${rowNumber}`);
     const cell = sheet.getCell(`A${rowNumber}`);
     cell.value = value;
-    cell.font = { name: "Aptos", size, bold: rowNumber < 3, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: fill } };
-    cell.alignment = { vertical: "middle", horizontal: "left" };
+    cell.font = {
+      name: rowNumber === 2 ? "Aptos Display" : "Aptos",
+      size,
+      bold: rowNumber < 3,
+      color: { argb: "FFFFFFFF" },
+    };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: `FF${fill}` } };
+    cell.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
     sheet.getRow(rowNumber).height = rowNumber === 2 ? 30 : rowNumber === 1 ? 25 : 19;
   }
-  sheet.getRow(5).height = 8;
-  sheet.views = [{ state: "frozen", ySplit: 6 }];
+  sheet.mergeCells(`A5:${end}5`);
+  sheet.getCell("A5").fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: `FF${ORANGE}` },
+  };
+  sheet.getRow(5).height = 4;
+  sheet.views = [{ state: "frozen", ySplit: 6, showGridLines: false, zoomScale: 90 }];
+  sheet.properties.tabColor = {
+    argb: `FF${title.toLocaleLowerCase().includes("summary") ? ORANGE : NAVY}`,
+  };
   sheet.pageSetup = {
     paperSize: 9,
     orientation: "landscape",
@@ -38,6 +54,7 @@ export function styleReportSheet(
     fitToHeight: 0,
     horizontalDpi: 300,
     verticalDpi: 300,
+    margins: { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 },
   };
   sheet.pageSetup.printTitlesRow = "6:6";
   sheet.headerFooter.oddFooter = "&LDocument Studio&CPage &P of &N&RConfidential";
@@ -45,13 +62,16 @@ export function styleReportSheet(
 
 export function styleTableHeader(sheet: Worksheet, rowNumber: number, columns: number) {
   const row = sheet.getRow(rowNumber);
-  row.height = 26;
+  row.height = 30;
   for (let column = 1; column <= columns; column += 1) {
     const cell = row.getCell(column);
     cell.font = { name: "Aptos", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ORANGE } };
-    cell.alignment = { vertical: "middle", wrapText: true };
-    cell.border = { bottom: { style: "medium", color: { argb: `FF${NAVY}` } } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: `FF${NAVY}` } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    cell.border = {
+      bottom: { style: "medium", color: { argb: `FF${ORANGE}` } },
+      right: { style: "thin", color: { argb: "FF38527A" } },
+    };
   }
 }
 
@@ -64,16 +84,25 @@ export function styleTableRows(
 ) {
   for (let rowNumber = firstRow; rowNumber <= lastRow; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
+    row.height = rowNumber === totalRow ? 26 : 22;
     for (let column = 1; column <= columns; column += 1) {
       const cell = row.getCell(column);
-      cell.font = { name: "Aptos", size: 10, color: { argb: "FF243247" } };
+      const value = cell.value;
+      const isFormula = value !== null && typeof value === "object" && "formula" in value;
+      const horizontal =
+        typeof value === "number" || isFormula
+          ? "right"
+          : value instanceof Date
+            ? "center"
+            : "left";
+      cell.font = { name: "Aptos", size: 10, color: { argb: "FF25334A" } };
       cell.fill = {
         type: "pattern",
         pattern: "solid",
-        fgColor: { argb: rowNumber % 2 === 0 ? GREY : "FFFFFF" },
+        fgColor: { argb: rowNumber % 2 === 0 ? `FF${GREY}` : "FFFFFFFF" },
       };
       cell.border = { bottom: { style: "thin", color: { argb: `FF${BORDER}` } } };
-      cell.alignment = { vertical: "middle", wrapText: true };
+      cell.alignment = { vertical: "middle", horizontal, wrapText: true, indent: 1 };
       if (typeof cell.value === "number" && cell.value < 0) {
         cell.font = { ...cell.font, color: { argb: "FFC00000" } };
       }
@@ -83,10 +112,39 @@ export function styleTableRows(
       for (let column = 1; column <= columns; column += 1) {
         const cell = row.getCell(column);
         cell.font = { name: "Aptos", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: `FF${NAVY}` } };
         cell.border = { top: { style: "medium", color: { argb: `FF${ORANGE}` } } };
       }
     }
+  }
+}
+
+export function styleExecutiveSummary(sheet: Worksheet, firstRow: number, lastRow: number) {
+  for (let rowNumber = firstRow; rowNumber <= lastRow; rowNumber += 1) {
+    const row = sheet.getRow(rowNumber);
+    row.height = 28;
+    const label = row.getCell(1);
+    label.font = { name: "Aptos", size: 10, bold: true, color: { argb: `FF${NAVY}` } };
+    label.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: `FF${PALE_BLUE}` },
+    };
+    label.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    label.border = { bottom: { style: "thin", color: { argb: `FF${BORDER}` } } };
+
+    const value = row.getCell(2);
+    value.font = { name: "Aptos Display", size: 12, bold: true, color: { argb: `FF${NAVY}` } };
+    value.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: `FF${PALE_ORANGE}` },
+    };
+    value.alignment = { vertical: "middle", horizontal: "right", indent: 1 };
+    value.border = {
+      left: { style: "medium", color: { argb: `FF${ORANGE}` } },
+      bottom: { style: "thin", color: { argb: `FF${BORDER}` } },
+    };
   }
 }
 
@@ -104,7 +162,10 @@ export function enableTableFilter(
 }
 
 export const reportFormats = {
-  money: "#,##0.00;[Red](#,##0.00);-",
+  money: (currency = "AED") => {
+    const code = currency.replace(/"/g, '""') || "AED";
+    return `"${code}" #,##0.00;[Red]("${code}" #,##0.00);-`;
+  },
   percent: "0.00%;[Red](0.00%);-",
   date: "dd mmm yyyy",
 };

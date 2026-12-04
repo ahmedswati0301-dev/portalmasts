@@ -7,19 +7,22 @@ import type {
   DocType,
   DocumentRecord,
   DocumentVersion,
+  ProfitLossRecord,
   TeamMember,
 } from "@/types";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { createLocalCollection, createLocalSingleton } from "./local";
-import type { CollectionStore, SingletonStore } from "./types";
+import type { CollectionStore, ProfitLossStore, SingletonStore } from "./types";
 import { supabaseInvoiceStore } from "@/services/invoiceService";
+import { supabaseProfitLossStore } from "@/services/profitLossRecords";
 
-export type { CollectionStore, SingletonStore } from "./types";
+export type { CollectionStore, ProfitLossStore, SingletonStore } from "./types";
 
 /**
  * The one place that decides where each kind of record lives.
  *
- * Tax invoices use Supabase. Other documents and app settings stay in localStorage.
+ * Tax invoices and internal Profit & Loss records use Supabase. Other documents and app
+ * settings stay in localStorage.
  */
 export const storage: {
   documents: Record<DocType, CollectionStore<DocumentRecord>>;
@@ -30,6 +33,7 @@ export const storage: {
   drafts: CollectionStore<DocumentDraft>;
   versions: CollectionStore<DocumentVersion>;
   notifications: CollectionStore<AppNotification>;
+  profitLossRecords: ProfitLossStore;
 } = {
   documents: {
     quotation: createLocalCollection<DocumentRecord>("ds.documents.quotation"),
@@ -46,6 +50,7 @@ export const storage: {
   drafts: createLocalCollection<DocumentDraft>("ds.document-drafts"),
   versions: createLocalCollection<DocumentVersion>("ds.document-versions"),
   notifications: createLocalCollection<AppNotification>("ds.notifications"),
+  profitLossRecords: supabaseProfitLossStore,
 };
 
 /** Read-only source for the explicit, non-destructive import of pre-Supabase invoices. */

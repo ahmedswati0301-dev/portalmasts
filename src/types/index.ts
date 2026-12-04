@@ -140,6 +140,55 @@ export interface FinancialInvoice {
   status: InvoiceStatus;
 }
 
+export interface ProfitLossCostItem {
+  id: string;
+  label: string;
+  amount: number;
+  lineNumber: number;
+}
+
+export interface ProfitLossRecord {
+  id: string;
+  customerName: string;
+  customerTrn: string;
+  invoiceNumber: string;
+  poNumber: string;
+  invoiceDate: string;
+  invoiceAmount: number;
+  linkedInvoiceId: string | null;
+  costItems: ProfitLossCostItem[];
+  costSubtotal: number;
+  costVat: number;
+  totalCost: number;
+  profitLoss: number;
+  marginPercentage: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProfitLossInvoiceSource {
+  id: string;
+  customerName: string;
+  customerTrn: string;
+  invoiceNumber: string;
+  poNumber: string;
+  invoiceDate: string;
+  invoiceAmount: number;
+  linkedRecordId: string | null;
+}
+
+export interface ProfitLossRecordDraft {
+  id?: string;
+  customerName: string;
+  customerTrn: string;
+  invoiceNumber: string;
+  poNumber: string;
+  invoiceDate: string;
+  invoiceAmount: number;
+  linkedInvoiceId: string | null;
+  costItems: Array<{ label: string; amount: number }>;
+}
+
 export const DOC_LABELS: Record<DocType, string> = {
   quotation: "Quotation",
   delivery_note: "Delivery Note",

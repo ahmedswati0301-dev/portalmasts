@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
   Check,
@@ -12,7 +11,14 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { BrandLogo } from "@/components/auth/BrandLogo";
-import { signIn, getRememberedEmail } from "@/services/temporary-auth";
+import { useAuth } from "@/hooks/auth-context";
+import {
+  requestPasswordReset,
+  signInWithGoogle,
+  signInWithPassword,
+  signUpWithPassword,
+  updatePassword,
+} from "@/services/auth";
 
 function DocumentIllustration() {
   return (
@@ -87,10 +93,16 @@ function DocumentIllustration() {
 }
 
 export function LoginPage() {
-  const navigate = useNavigate();
-  const [email, setEmail] = useState(() => getRememberedEmail());
+  const auth = useAuth();
+  const [mode, setMode] = useState<"signin" | "signup" | "recovery" | "update-password">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("reset")
+      ? "update-password"
+      : "signin",
+  );
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(Boolean(getRememberedEmail()));
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [emailError, setEmailError] = useState("");
@@ -108,31 +120,74 @@ export function LoginPage() {
     const normalizedEmail = email.trim();
     let hasValidationError = false;
 
-    if (!normalizedEmail) {
+    if (mode !== "update-password" && !normalizedEmail) {
       setEmailError("Enter your email address.");
       hasValidationError = true;
     }
 
-    if (!password) {
+    if (mode !== "recovery" && !password) {
       setPasswordError("Enter your password.");
       hasValidationError = true;
     }
 
+    if (mode === "signup" && !displayName.trim()) {
+      setFormError("Enter your name.");
+      hasValidationError = true;
+    }
+    if (mode === "signup" && password !== confirmPassword) {
+      setFormError("Your passwords do not match.");
+      hasValidationError = true;
+    }
+    if (mode === "update-password" && password !== confirmPassword) {
+      setFormError("Your passwords do not match.");
+      hasValidationError = true;
+    }
     if (hasValidationError) return;
 
     setIsSubmitting(true);
 
     try {
-      await new Promise((resolve) => window.setTimeout(resolve, 450));
-      signIn({ email: normalizedEmail, password, rememberMe });
-      await navigate({ to: "/" });
+      if (mode === "signin") {
+        await signInWithPassword(normalizedEmail, password);
+      } else if (mode === "signup") {
+        const hasSession = await signUpWithPassword(normalizedEmail, password, displayName);
+        setInfoMessage(
+          hasSession
+            ? "Your account is registered and awaiting administrator approval."
+            : "Check your email to confirm your account. Approval is required before accessing company documents.",
+        );
+        setMode("signin");
+      } else if (mode === "recovery") {
+        await requestPasswordReset(normalizedEmail);
+        setInfoMessage(
+          "If an account exists for that address, a password reset link has been sent.",
+        );
+      } else {
+        await updatePassword(password);
+        window.history.replaceState({}, "", "/login");
+        setMode("signin");
+        setPassword("");
+        setConfirmPassword("");
+        setInfoMessage("Your password has been updated. Sign in with your new password.");
+      }
     } catch (error) {
-      console.error("Temporary sign-in failed.", error);
       setFormError(
         error instanceof Error
           ? error.message
-          : "We couldn't start your session. Please try again.",
+          : "We couldn't complete your request. Please try again.",
       );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setIsSubmitting(true);
+    setFormError("");
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Google sign-in could not be started.");
       setIsSubmitting(false);
     }
   }
@@ -191,124 +246,183 @@ export function LoginPage() {
           <div className="rounded-[22px] border border-[#E8ECF3] bg-white px-6 py-8 shadow-[0_24px_70px_rgba(20,45,112,0.09)] sm:px-9 sm:py-10">
             <div className="mb-8">
               <p className="mb-2 text-xs font-semibold uppercase tracking-[0.19em] text-[#FFA51F]">
-                Welcome back
+                {mode === "signup"
+                  ? "Create your account"
+                  : mode === "recovery"
+                    ? "Account recovery"
+                    : mode === "update-password"
+                      ? "Choose a new password"
+                      : "Welcome back"}
               </p>
               <h2 className="font-display text-[32px] font-semibold leading-tight tracking-[0.01em] text-[#142D70] sm:text-[36px]">
-                Sign in to continue
+                {mode === "signup"
+                  ? "Join Document Studio"
+                  : mode === "recovery"
+                    ? "Reset your password"
+                    : mode === "update-password"
+                      ? "Update password"
+                      : "Sign in to continue"}
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#68758E]">
-                Sign in to access your Document Studio.
+                {mode === "signup"
+                  ? "Create an account. Company access is enabled after administrator approval."
+                  : mode === "recovery"
+                    ? "Enter the email address linked to your account."
+                    : mode === "update-password"
+                      ? "Choose a secure password for your account."
+                      : "Sign in to access your Document Studio."}
               </p>
             </div>
 
             <form noValidate onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label
-                  htmlFor="login-email"
-                  className="mb-2 block text-[13px] font-semibold text-[#24345B]"
-                >
-                  Email address
-                </label>
-                <div
-                  className={`flex h-[50px] items-center gap-3 rounded-xl border bg-white px-3.5 transition focus-within:border-[#142D70] focus-within:ring-4 focus-within:ring-[#142D70]/[0.08] ${
-                    emailError ? "border-red-400" : "border-[#DDE3ED]"
-                  }`}
-                >
-                  <Mail className="size-[17px] shrink-0 text-[#8894A9]" aria-hidden="true" />
+              {mode === "signup" && (
+                <div>
+                  <label
+                    htmlFor="signup-name"
+                    className="mb-2 block text-[13px] font-semibold text-[#24345B]"
+                  >
+                    Full name
+                  </label>
                   <input
-                    id="login-email"
-                    name="email"
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    placeholder="you@company.com"
-                    value={email}
-                    onChange={(event) => {
-                      setEmail(event.target.value);
-                      setEmailError("");
-                    }}
-                    aria-invalid={Boolean(emailError)}
-                    aria-describedby={emailError ? "email-error" : undefined}
-                    className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#142D70] outline-none placeholder:text-[#A2ACBD]"
+                    id="signup-name"
+                    type="text"
+                    autoComplete="name"
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    className="h-[50px] w-full rounded-xl border border-[#DDE3ED] bg-white px-3.5 text-sm text-[#142D70] outline-none focus:border-[#142D70] focus:ring-4 focus:ring-[#142D70]/[0.08]"
                   />
                 </div>
-                {emailError && (
-                  <p id="email-error" className="mt-1.5 text-xs font-medium text-red-600">
-                    {emailError}
-                  </p>
-                )}
-              </div>
+              )}
+              {mode !== "update-password" && (
+                <div>
+                  <label
+                    htmlFor="login-email"
+                    className="mb-2 block text-[13px] font-semibold text-[#24345B]"
+                  >
+                    Email address
+                  </label>
+                  <div
+                    className={`flex h-[50px] items-center gap-3 rounded-xl border bg-white px-3.5 transition focus-within:border-[#142D70] focus-within:ring-4 focus-within:ring-[#142D70]/[0.08] ${
+                      emailError ? "border-red-400" : "border-[#DDE3ED]"
+                    }`}
+                  >
+                    <Mail className="size-[17px] shrink-0 text-[#8894A9]" aria-hidden="true" />
+                    <input
+                      id="login-email"
+                      name="email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      placeholder="you@company.com"
+                      value={email}
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        setEmailError("");
+                      }}
+                      aria-invalid={Boolean(emailError)}
+                      aria-describedby={emailError ? "email-error" : undefined}
+                      className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#142D70] outline-none placeholder:text-[#A2ACBD]"
+                    />
+                  </div>
+                  {emailError && (
+                    <p id="email-error" className="mt-1.5 text-xs font-medium text-red-600">
+                      {emailError}
+                    </p>
+                  )}
+                </div>
+              )}
 
-              <div>
-                <label
-                  htmlFor="login-password"
-                  className="mb-2 block text-[13px] font-semibold text-[#24345B]"
-                >
-                  Password
-                </label>
-                <div
-                  className={`flex h-[50px] items-center gap-3 rounded-xl border bg-white px-3.5 transition focus-within:border-[#142D70] focus-within:ring-4 focus-within:ring-[#142D70]/[0.08] ${
-                    passwordError ? "border-red-400" : "border-[#DDE3ED]"
-                  }`}
-                >
-                  <LockKeyhole className="size-[17px] shrink-0 text-[#8894A9]" aria-hidden="true" />
+              {mode !== "recovery" && (
+                <div>
+                  <label
+                    htmlFor="login-password"
+                    className="mb-2 block text-[13px] font-semibold text-[#24345B]"
+                  >
+                    {mode === "update-password" ? "New password" : "Password"}
+                  </label>
+                  <div
+                    className={`flex h-[50px] items-center gap-3 rounded-xl border bg-white px-3.5 transition focus-within:border-[#142D70] focus-within:ring-4 focus-within:ring-[#142D70]/[0.08] ${
+                      passwordError ? "border-red-400" : "border-[#DDE3ED]"
+                    }`}
+                  >
+                    <LockKeyhole
+                      className="size-[17px] shrink-0 text-[#8894A9]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={
+                        mode === "signup" || mode === "update-password"
+                          ? "new-password"
+                          : "current-password"
+                      }
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        setPasswordError("");
+                      }}
+                      aria-invalid={Boolean(passwordError)}
+                      aria-describedby={passwordError ? "password-error" : undefined}
+                      className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#142D70] outline-none placeholder:text-[#A2ACBD]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((visible) => !visible)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="grid size-8 shrink-0 place-items-center rounded-lg text-[#7C879C] transition hover:bg-[#F4F6FA] hover:text-[#142D70] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#142D70]"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-[17px]" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-[17px]" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {passwordError && (
+                    <p id="password-error" className="mt-1.5 text-xs font-medium text-red-600">
+                      {passwordError}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {(mode === "signup" || mode === "update-password") && (
+                <div>
+                  <label
+                    htmlFor="confirm-password"
+                    className="mb-2 block text-[13px] font-semibold text-[#24345B]"
+                  >
+                    Confirm password
+                  </label>
                   <input
-                    id="login-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(event) => {
-                      setPassword(event.target.value);
-                      setPasswordError("");
-                    }}
-                    aria-invalid={Boolean(passwordError)}
-                    aria-describedby={passwordError ? "password-error" : undefined}
-                    className="h-full min-w-0 flex-1 bg-transparent text-sm text-[#142D70] outline-none placeholder:text-[#A2ACBD]"
+                    id="confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    className="h-[50px] w-full rounded-xl border border-[#DDE3ED] bg-white px-3.5 text-sm text-[#142D70] outline-none focus:border-[#142D70] focus:ring-4 focus:ring-[#142D70]/[0.08]"
                   />
+                </div>
+              )}
+
+              {mode === "signin" && (
+                <div className="flex justify-end pt-0.5">
                   <button
                     type="button"
-                    onClick={() => setShowPassword((visible) => !visible)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-[#7C879C] transition hover:bg-[#F4F6FA] hover:text-[#142D70] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#142D70]"
+                    onClick={() => {
+                      setMode("recovery");
+                      setInfoMessage("");
+                      setFormError("");
+                    }}
+                    className="text-[13px] font-semibold text-[#142D70] transition hover:text-[#FFA51F] focus-visible:outline-none focus-visible:underline"
                   >
-                    {showPassword ? (
-                      <EyeOff className="size-[17px]" aria-hidden="true" />
-                    ) : (
-                      <Eye className="size-[17px]" aria-hidden="true" />
-                    )}
+                    Forgot password?
                   </button>
                 </div>
-                {passwordError && (
-                  <p id="password-error" className="mt-1.5 text-xs font-medium text-red-600">
-                    {passwordError}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-3 pt-0.5">
-                <label className="inline-flex cursor-pointer items-center gap-2.5 text-[13px] text-[#56627A]">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(event) => setRememberMe(event.target.checked)}
-                    className="size-4 cursor-pointer rounded border-[#C7D0DF] accent-[#142D70] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#142D70] focus-visible:ring-offset-2"
-                  />
-                  Remember me
-                </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setInfoMessage(
-                      "Password recovery will be available when account authentication is connected.",
-                    )
-                  }
-                  className="text-[13px] font-semibold text-[#142D70] transition hover:text-[#FFA51F] focus-visible:outline-none focus-visible:underline"
-                >
-                  Forgot password?
-                </button>
-              </div>
+              )}
 
               {infoMessage && (
                 <p className="rounded-lg bg-[#F4F6FA] px-3 py-2.5 text-xs leading-5 text-[#56627A]">
@@ -332,11 +446,17 @@ export function LoginPage() {
                 {isSubmitting ? (
                   <>
                     <span className="size-4 animate-spin rounded-full border-2 border-[#0B1E4B]/25 border-t-[#0B1E4B]" />
-                    Signing in…
+                    Working…
                   </>
                 ) : (
                   <>
-                    Sign In
+                    {mode === "signup"
+                      ? "Create Account"
+                      : mode === "recovery"
+                        ? "Send Reset Link"
+                        : mode === "update-password"
+                          ? "Update Password"
+                          : "Sign In"}
                     <ArrowRight
                       className="size-4 transition-transform group-hover:translate-x-0.5"
                       aria-hidden="true"
@@ -345,8 +465,56 @@ export function LoginPage() {
                 )}
               </button>
 
+              {(mode === "signin" || mode === "signup") && (
+                <>
+                  <div className="flex items-center gap-3 text-[11px] text-[#8A95A8]">
+                    <span className="h-px flex-1 bg-[#E8ECF3]" />
+                    or continue with
+                    <span className="h-px flex-1 bg-[#E8ECF3]" />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => void handleGoogleSignIn()}
+                    className="h-[50px] w-full rounded-xl border border-[#DDE3ED] bg-white text-sm font-semibold text-[#24345B] transition hover:bg-[#F7F9FD] disabled:opacity-60"
+                  >
+                    Continue with Google
+                  </button>
+                </>
+              )}
+              {auth.error && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs leading-5 text-red-700"
+                >
+                  {auth.error}
+                </p>
+              )}
               <p className="pt-1 text-center text-[11px] leading-5 text-[#8A95A8]">
-                Temporary access is enabled for this workspace.
+                {mode === "signin" ? (
+                  <>
+                    New to Document Studio?{" "}
+                    <button
+                      type="button"
+                      className="font-semibold text-[#142D70]"
+                      onClick={() => setMode("signup")}
+                    >
+                      Create an account
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="font-semibold text-[#142D70]"
+                    onClick={() => {
+                      setMode("signin");
+                      setFormError("");
+                      setInfoMessage("");
+                    }}
+                  >
+                    Back to sign in
+                  </button>
+                )}
               </p>
             </form>
           </div>

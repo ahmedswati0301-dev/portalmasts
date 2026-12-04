@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useAppPreferences, useSaveAppPreferences, useSettings } from "@/hooks/use-data";
 import { SupabaseAuthPanel } from "./SupabaseAuthPanel";
-import { signOut } from "@/services/temporary-auth";
+import { signOut } from "@/services/auth";
 import { GlobalSearch } from "./GlobalSearch";
 import { NotificationCenter } from "./NotificationCenter";
 import { DOC_ROUTES, type DocType } from "@/types";
@@ -276,8 +276,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={async () => {
-                signOut();
-                await router.navigate({ to: "/login" });
+                try {
+                  await signOut();
+                  await router.navigate({ to: "/login" });
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Could not sign out.");
+                }
               }}
               className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium text-navy-foreground/90 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label="Sign out"
@@ -305,6 +309,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="justify-start"
                 onClick={() => {
                   setNewDocumentOpen(false);
+                  if (pathname === DOC_ROUTES[type]) {
+                    window.dispatchEvent(new CustomEvent("document-studio:new"));
+                    return;
+                  }
+                  if (docType) {
+                    window.dispatchEvent(new CustomEvent("document-studio:save-draft"));
+                  }
                   void router.navigate({ to: DOC_ROUTES[type], search: {} });
                 }}
               >

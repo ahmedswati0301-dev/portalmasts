@@ -1,3 +1,5 @@
+import type { ProfitLossInvoiceSource, ProfitLossRecord, ProfitLossRecordDraft } from "@/types";
+
 /**
  * Storage contracts. The UI and services only ever talk to these interfaces, so swapping
  * browser storage for a real database means writing one new implementation and changing
@@ -13,4 +15,9 @@ export interface CollectionStore<T extends { id: string }> {
 export interface SingletonStore<T> {
   read(): Promise<T>;
   write(value: T): Promise<T>;
+}
+
+export interface ProfitLossStore extends CollectionStore<ProfitLossRecord> {
+  save(draft: ProfitLossRecordDraft): Promise<ProfitLossRecord>;
+  listInvoiceSources(): Promise<ProfitLossInvoiceSource[]>;
 }

@@ -16,8 +16,8 @@ import {
 import { buildFinancialReportPdf } from "@/services/pdf/financial-report";
 import { downloadBlob } from "@/services/pdf/generate";
 import { formatLongDate, formatMoney } from "@/services/calc";
-import { documentTotals } from "@/services/calc";
-import { DOC_LABELS, type DocumentRecord } from "@/types";
+import { documentTotals, todayIso } from "@/services/calc";
+import { DOC_LABELS, type CompanySettings, type DocumentRecord } from "@/types";
 
 export const Route = createFileRoute("/exports")({
   head: () => ({ meta: [{ title: "Export Center — Document Studio" }] }),
@@ -44,8 +44,8 @@ function ExportCenterPage() {
   const allDocuments = useAllDocuments();
   const settings = useSettings();
   const [mode, setMode] = useState<RangeMode>("all");
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
-  const [year, setYear] = useState(() => String(new Date().getFullYear()));
+  const [month, setMonth] = useState(() => todayIso().slice(0, 7));
+  const [year, setYear] = useState(() => todayIso().slice(0, 4));
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -69,14 +69,14 @@ function ExportCenterPage() {
   );
   const currency = settings.data?.currency ?? "AED";
 
-  const runExport = async (filename: string, task: () => Promise<Blob>) => {
+  const runExport = async (filename: string, task: (company: CompanySettings) => Promise<Blob>) => {
     if (!settings.data) {
       toast.error("Company settings are not ready. Try again in a moment.");
       return;
     }
     setExporting(true);
     try {
-      downloadBlob(await task(), filename);
+      downloadBlob(await task(settings.data), filename);
       toast.success(`${filename} is ready.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The export could not be created.");
@@ -86,8 +86,8 @@ function ExportCenterPage() {
   };
 
   const exportFinancial = (sheets: FinancialSheetName[], filename: string) =>
-    runExport(filename, () =>
-      buildFinancialWorkbook(filteredInvoices, settings.data!, period, sheets),
+    runExport(filename, (company) =>
+      buildFinancialWorkbook(filteredInvoices, company, period, sheets),
     );
 
   const toggleOne = (id: string, checked: boolean) => {
@@ -186,8 +186,8 @@ function ExportCenterPage() {
           <Button
             disabled={exporting || allDocuments.isLoading}
             onClick={() =>
-              void runExport(`financial-reports-${period}.xlsx`, () =>
-                buildFinancialWorkbook(filteredInvoices, settings.data!, period),
+              void runExport(`financial-reports-${period}.xlsx`, (company) =>
+                buildFinancialWorkbook(filteredInvoices, company, period),
               )
             }
           >
@@ -197,12 +197,12 @@ function ExportCenterPage() {
             variant="outline"
             disabled={exporting || allDocuments.isLoading}
             onClick={() =>
-              void runExport(`tax-invoices-${period}.xlsx`, () =>
-                buildInvoiceWorkbook(filteredInvoices, settings.data!, period),
+              void runExport(`tax-invoices-${period}.xlsx`, (company) =>
+                buildInvoiceWorkbook(filteredInvoices, company, period),
               )
             }
           >
-            <FileSpreadsheet /> Tax Invoices Excel
+            <FileSpreadsheet /> Finalized Tax Invoices Excel
           </Button>
           <Button
             variant="outline"
@@ -244,8 +244,8 @@ function ExportCenterPage() {
             variant="outline"
             disabled={exporting || allDocuments.isLoading}
             onClick={() =>
-              void runExport(`financial-report-${period}.pdf`, () =>
-                buildFinancialReportPdf(filteredInvoices, settings.data!, period),
+              void runExport(`financial-report-${period}.pdf`, (company) =>
+                buildFinancialReportPdf(filteredInvoices, company, period),
               )
             }
           >
@@ -272,8 +272,8 @@ function ExportCenterPage() {
               size="sm"
               disabled={!selectedDocuments.length || exporting}
               onClick={() =>
-                void runExport(`selected-documents-${period}.xlsx`, () =>
-                  buildDocumentRegisterWorkbook(selectedDocuments, settings.data!, period),
+                void runExport(`selected-documents-${period}.xlsx`, (company) =>
+                  buildDocumentRegisterWorkbook(selectedDocuments, company, period),
                 )
               }
             >

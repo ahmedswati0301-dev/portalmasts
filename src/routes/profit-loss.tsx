@@ -10,6 +10,7 @@ import {
   Line,
   Pie,
   PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -33,6 +34,7 @@ import {
 } from "@/services/calc";
 import { buildPnlWorkbook } from "@/services/excel/export-pnl";
 import { downloadBlob } from "@/services/pdf/generate";
+import { ProfitLossRecords } from "@/components/finance/ProfitLossRecords";
 
 export const Route = createFileRoute("/profit-loss")({
   head: () => ({
@@ -105,6 +107,8 @@ function ProfitLossPage() {
   return (
     <div className="space-y-6">
       <PageTitle icon={ChartNoAxesCombined}>Profit &amp; Loss Analytics</PageTitle>
+
+      <ProfitLossRecords />
 
       {financials.isLoading && (
         <p className="text-sm text-muted-foreground">Loading finalized Supabase invoices…</p>
@@ -212,61 +216,115 @@ function ProfitLossPage() {
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <SectionCard title="Monthly Financial History">
+        <SectionCard title="Revenue, Cost & Margin Trend">
           {history.length === 0 ? (
             <EmptyState>No invoices yet.</EmptyState>
           ) : (
-            <div className="h-80">
+            <div className="h-[360px]">
               <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={history}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                  <XAxis dataKey="name" fontSize={12} />
+                <ComposedChart
+                  data={history}
+                  margin={{ top: 12, right: 12, left: 0, bottom: 4 }}
+                  barCategoryGap="24%"
+                >
+                  <CartesianGrid
+                    strokeDasharray="4 6"
+                    vertical={false}
+                    stroke="var(--border)"
+                    strokeOpacity={0.75}
+                  />
+                  <XAxis
+                    dataKey="name"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    tickMargin={10}
+                  />
                   <YAxis
                     yAxisId="left"
-                    fontSize={12}
+                    width={58}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    tickMargin={8}
                     tickFormatter={(v: number) =>
                       v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)
                     }
                   />
-                  <YAxis yAxisId="right" orientation="right" fontSize={12} unit="%" />
+                  <YAxis
+                    yAxisId="right"
+                    orientation="right"
+                    width={42}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                    tickMargin={8}
+                    tickFormatter={(value: number) => `${value}%`}
+                  />
+                  <ReferenceLine y={0} yAxisId="left" stroke="var(--border)" />
                   <Tooltip
+                    formatter={(value, name) =>
+                      name === "Margin %"
+                        ? [`${Number(value).toFixed(2)}%`, name]
+                        : [formatMoney(Number(value), currency), name]
+                    }
+                    labelFormatter={(label) => String(label)}
                     contentStyle={{
                       backgroundColor: "var(--card)",
                       borderColor: "var(--border)",
                       color: "var(--foreground)",
+                      borderRadius: 12,
+                      padding: "10px 12px",
+                      boxShadow: "0 12px 30px oklch(0.08 0.03 260 / 22%)",
                     }}
                     labelStyle={{ color: "var(--foreground)" }}
                   />
-                  <Legend />
+                  <Legend
+                    verticalAlign="top"
+                    align="right"
+                    iconType="circle"
+                    wrapperStyle={{ paddingBottom: 14, fontSize: 12 }}
+                  />
                   <Bar
                     yAxisId="left"
                     dataKey="Profit"
                     fill="var(--success)"
-                    radius={[4, 4, 0, 0]}
+                    radius={[5, 5, 0, 0]}
+                    maxBarSize={28}
                   />
                   <Bar
                     yAxisId="left"
                     dataKey="Loss"
                     fill="var(--destructive)"
-                    radius={[4, 4, 0, 0]}
+                    radius={[5, 5, 0, 0]}
+                    maxBarSize={28}
                   />
                   <Bar
                     yAxisId="left"
                     dataKey="Cost before VAT"
                     fill="var(--primary)"
-                    radius={[4, 4, 0, 0]}
+                    radius={[5, 5, 0, 0]}
+                    maxBarSize={28}
                   />
-                  <Line yAxisId="right" dataKey="Margin %" stroke="var(--navy)" strokeWidth={2} />
+                  <Line
+                    yAxisId="right"
+                    dataKey="Margin %"
+                    type="monotone"
+                    stroke="var(--chart-4)"
+                    strokeWidth={2.5}
+                    dot={{ r: 3, fill: "var(--card)", stroke: "var(--chart-4)", strokeWidth: 2 }}
+                    activeDot={{ r: 5, strokeWidth: 0 }}
+                  />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}
         </SectionCard>
-        <SectionCard title="Profit & Cost Distribution">
+        <SectionCard title="Cost & Profit Mix">
           {summary.invoiceAmount === 0 ? (
             <EmptyState>No invoices in this period.</EmptyState>
           ) : (
-            <div className="relative h-80">
+            <div className="relative h-[360px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -274,36 +332,51 @@ function ProfitLossPage() {
                     dataKey="value"
                     nameKey="name"
                     innerRadius="62%"
-                    outerRadius="85%"
-                    paddingAngle={3}
+                    outerRadius="82%"
+                    paddingAngle={4}
+                    cornerRadius={5}
+                    stroke="var(--card)"
+                    strokeWidth={4}
                   >
                     {split.map((s) => (
                       <Cell key={s.name} fill={s.color} />
                     ))}
                   </Pie>
                   <Tooltip
+                    formatter={(value: number, name: string) => [
+                      formatMoney(value, currency),
+                      name,
+                    ]}
                     contentStyle={{
                       backgroundColor: "var(--card)",
                       borderColor: "var(--border)",
                       color: "var(--foreground)",
+                      borderRadius: 12,
+                      padding: "10px 12px",
+                      boxShadow: "0 12px 30px oklch(0.08 0.03 260 / 22%)",
                     }}
                     labelStyle={{ color: "var(--foreground)" }}
                   />
-                  <Legend />
+                  <Legend
+                    verticalAlign="bottom"
+                    align="center"
+                    iconType="circle"
+                    wrapperStyle={{ fontSize: 12 }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-x-0 top-[38%] text-center">
-                <p className="text-xs font-semibold uppercase text-muted-foreground">
-                  Total invoice
+              <div className="pointer-events-none absolute inset-x-0 top-[37%] text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  Revenue before VAT
                 </p>
-                <p className="font-display text-lg font-semibold text-navy">
+                <p className="mt-1 font-display text-lg font-semibold text-navy">
                   {formatMoney(summary.invoiceAmount, currency)}
                 </p>
                 <p
                   className={
                     summary.margin < 0
-                      ? "text-xs font-semibold text-destructive"
-                      : "text-xs font-semibold text-success"
+                      ? "mt-1 text-xs font-semibold text-destructive"
+                      : "mt-1 text-xs font-semibold text-success"
                   }
                 >
                   {summary.margin.toFixed(1)}% margin

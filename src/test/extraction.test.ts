@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { linesFromLayoutText, parseDocument } from "@/services/extraction/parse";
+import { countFound, linesFromLayoutText, parseDocument } from "@/services/extraction/parse";
+import type { DocType } from "@/types";
 
 const own = {
   name: "Muhammad Arif Shafi Technical Services L.L.C.",
@@ -9,12 +10,16 @@ const own = {
   email: "sales.mastechservice@gmail.com",
   phone: "+971 55 5911642",
 };
-const parse = (name: string) =>
-  parseDocument(linesFromLayoutText(readFileSync(join(__dirname, "fixtures", name), "utf8")), own);
+const parse = (name: string, type: DocType) =>
+  parseDocument(
+    linesFromLayoutText(readFileSync(join(__dirname, "fixtures", name), "utf8")),
+    own,
+    type,
+  );
 
 describe("extraction from the sample documents", () => {
   it("reads the delivery note", () => {
-    const f = parse("delivery-note.txt");
+    const f = parse("delivery-note.txt", "delivery_note");
     expect(f.number).toBe("DN-AGT-00010");
     expect(f.date).toBe("2026-11-21");
     expect(f.poNumber).toBe("PO6311-0028694");
@@ -30,7 +35,7 @@ describe("extraction from the sample documents", () => {
   });
 
   it("reads the tax invoice", () => {
-    const f = parse("tax-invoice.txt");
+    const f = parse("tax-invoice.txt", "tax_invoice");
     expect(f.number).toBe("INV-DMMY-001");
     expect(f.date).toBe("2026-12-02");
     expect(f.poNumber).toBe("PO6311-0030843");
@@ -42,12 +47,14 @@ describe("extraction from the sample documents", () => {
       [1, "Nos.", 5300],
       [1, "Nos.", 6850],
     ]);
+    expect(f.items.map((i) => i.amount)).toEqual([5300, 6850]);
     expect(f.items[1]?.description).toContain("Concrete Chute Bucket");
     expect(f).toMatchObject({ subtotal: 12150, vat: 607.5, total: 12757.5 });
+    expect(f.vatPercent).toBe(5);
   });
 
   it("reads the quotation", () => {
-    const f = parse("quotation.txt");
+    const f = parse("quotation.txt", "quotation");
     expect(f.number).toBe("Q-MASTS-XII-03-26-0001");
     expect(f.date).toBe("2026-12-03");
     expect(f.validity).toBe("7 Days");
@@ -60,5 +67,45 @@ describe("extraction from the sample documents", () => {
     expect(f.items[0]?.description).toContain("HAND PALLET TRUCK");
     expect(f.total).toBe(13860);
     expect(f.notes.split("\n")).toHaveLength(5);
+  });
+
+  it("keeps the seller TRN out of customer fields when the customer TRN is absent", () => {
+    const lines = linesFromLayoutText(`
+      Supplier Details :                         Client (Bill To) Details :
+      Example Seller LLC                         Acme Customer LLC
+      TRN : 104028171700003                      Dubai UAE
+      Invoice No : INV-100
+    `);
+    const fields = parseDocument(lines, own, "tax_invoice");
+    expect(fields.customerName).toBe("Acme Customer LLC");
+    expect(fields.customerTrn).toBe("");
+  });
+
+  it("distinguishes invoice and due dates and filters other document numbers", () => {
+    const lines = linesFromLayoutText(`
+      Invoice No : INV-100
+      Quote No : Q-200
+      Invoice Date : 02/12/2026
+      Due Date : 02/01/2027
+      VAT @ 5% : 5.00
+      Grand Total : 105.00
+    `);
+    const invoice = parseDocument(lines, own, "tax_invoice");
+    const quotation = parseDocument(lines, own, "quotation");
+    expect(invoice.number).toBe("INV-100");
+    expect(invoice.date).toBe("2026-12-02");
+    expect(invoice.dueDate).toBe("2027-01-02");
+    expect(invoice.vatPercent).toBe(5);
+    expect(quotation.number).toBe("Q-200");
+  });
+
+  it("treats successfully read totals as a matching extraction", () => {
+    const fields = parseDocument(
+      linesFromLayoutText("Subtotal: 100.00\nGrand Total: 105.00"),
+      own,
+      "tax_invoice",
+    );
+    expect(fields.customerTrn).toBe("");
+    expect(countFound(fields)).toBeGreaterThan(0);
   });
 });

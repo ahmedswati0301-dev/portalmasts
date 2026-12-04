@@ -2,6 +2,7 @@ import { createOcrEngine, imageWidth, type OcrEngine } from "./ocr";
 import { linesToText, parseDocument } from "./parse";
 import { extractPdf } from "./pdf";
 import type { ExtractionProgress, ExtractionResult, OwnCompany, TextLine } from "./types";
+import type { DocType } from "@/types";
 
 export type { ExtractedFields, ExtractedItem, ExtractionProgress, ExtractionResult } from "./types";
 export { countFound } from "./parse";
@@ -16,13 +17,15 @@ const MAX_BYTES = 25 * 1024 * 1024;
 export async function extractFromFile(
   file: File,
   own: OwnCompany,
+  type: DocType,
   onProgress: (p: ExtractionProgress) => void,
 ): Promise<ExtractionResult> {
   const name = file.name.toLowerCase();
   const isPdf = file.type === "application/pdf" || name.endsWith(".pdf");
   const isImage = /^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/.test(name);
   if (!isPdf && !isImage) throw new Error("Choose a JPG, PNG or PDF file.");
-  if (file.size > MAX_BYTES) throw new Error("That file is larger than 25 MB. Choose a smaller one.");
+  if (file.size > MAX_BYTES)
+    throw new Error("That file is larger than 25 MB. Choose a smaller one.");
 
   let engine: OcrEngine | null = null;
   const getOcr = async () => {
@@ -58,9 +61,11 @@ export async function extractFromFile(
     onProgress({ stage: "Matching text to the form", progress: 1 });
     const text = linesToText(lines);
     if (text.replace(/\s/g, "").length < 10) {
-      throw new Error("No readable text was found. Try a sharper scan or a higher-resolution image.");
+      throw new Error(
+        "No readable text was found. Try a sharper scan or a higher-resolution image.",
+      );
     }
-    return { text, fields: parseDocument(lines, own), usedOcr };
+    return { text, fields: parseDocument(lines, own, type), usedOcr };
   } finally {
     await (engine as OcrEngine | null)?.close();
   }

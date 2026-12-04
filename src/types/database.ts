@@ -1,6 +1,10 @@
+/**
+ * Provisional client-side database shape. It has not been generated from or verified against
+ * the standalone Supabase project's deployed schema; reconcile it after schema/RLS approval.
+ */
 import type { InvoiceStatus } from "./index";
 
-type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export interface Database {
   public: {
@@ -8,7 +12,8 @@ export interface Database {
       invoices: {
         Row: {
           id: string;
-          owner_user_id: string;
+          owner_id: string;
+          company_id: string;
           invoice_number: string;
           invoice_date: string;
           due_date: string | null;
@@ -35,7 +40,8 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          owner_user_id?: string;
+          owner_id?: string;
+          company_id?: string;
           invoice_number: string;
           invoice_date: string;
           due_date?: string | null;
@@ -61,7 +67,15 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["invoices"]["Insert"]>;
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "invoices_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       invoice_items: {
         Row: {
@@ -101,12 +115,181 @@ export interface Database {
           },
         ];
       };
+      profit_loss_records: {
+        Row: {
+          id: string;
+          company_id: string;
+          linked_invoice_id: string | null;
+          customer_name: string;
+          customer_trn: string;
+          invoice_number: string;
+          po_number: string;
+          invoice_date: string;
+          invoice_amount: number;
+          cost_subtotal: number;
+          cost_vat: number;
+          total_cost: number;
+          profit_loss: number;
+          margin_percentage: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id?: string;
+          linked_invoice_id?: string | null;
+          customer_name: string;
+          customer_trn?: string;
+          invoice_number: string;
+          po_number?: string;
+          invoice_date: string;
+          invoice_amount: number;
+          cost_subtotal?: number;
+          cost_vat?: number;
+          total_cost?: number;
+          profit_loss?: number;
+          margin_percentage?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profit_loss_records"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "profit_loss_records_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "profit_loss_records_linked_invoice_id_fkey";
+            columns: ["linked_invoice_id"];
+            isOneToOne: true;
+            referencedRelation: "invoices";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profit_loss_cost_items: {
+        Row: {
+          id: string;
+          record_id: string;
+          label: string;
+          amount: number;
+          line_number: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          record_id: string;
+          label: string;
+          amount: number;
+          line_number: number;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profit_loss_cost_items"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "profit_loss_cost_items_record_id_fkey";
+            columns: ["record_id"];
+            isOneToOne: false;
+            referencedRelation: "profit_loss_records";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profiles: {
+        Row: {
+          id: string;
+          email: string;
+          display_name: string;
+          approval_status: "pending" | "approved" | "rejected" | "suspended";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          email: string;
+          display_name?: string;
+          approval_status?: "pending" | "approved" | "rejected" | "suspended";
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
+        Relationships: [];
+      };
+      companies: {
+        Row: { id: string; name: string; is_default: boolean; created_at: string };
+        Insert: { id?: string; name: string; is_default?: boolean; created_at?: string };
+        Update: Partial<Database["public"]["Tables"]["companies"]["Insert"]>;
+        Relationships: [];
+      };
+      company_members: {
+        Row: {
+          company_id: string;
+          user_id: string;
+          role: "admin" | "member";
+          created_at: string;
+        };
+        Insert: {
+          company_id: string;
+          user_id: string;
+          role?: "admin" | "member";
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["company_members"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
+      get_my_access: {
+        Args: Record<string, never>;
+        Returns: Array<{
+          approval_status: "pending" | "approved" | "rejected" | "suspended";
+          member_role: "admin" | "member" | null;
+          company_id: string | null;
+        }>;
+      };
+      get_company_users: {
+        Args: Record<string, never>;
+        Returns: Array<{
+          id: string;
+          email: string;
+          display_name: string;
+          approval_status: "pending" | "approved" | "rejected" | "suspended";
+          role: "admin" | "member" | null;
+          created_at: string;
+        }>;
+      };
+      admin_manage_user: {
+        Args: {
+          p_user_id: string;
+          p_action: "approve" | "reject" | "suspend" | "reactivate" | "set_role";
+          p_role?: "admin" | "member" | null;
+        };
+        Returns: undefined;
+      };
       save_invoice: {
         Args: { p_invoice: Json; p_items: Json };
         Returns: string;
+      };
+      save_profit_loss_record: {
+        Args: { p_record: Json; p_cost_items: Json };
+        Returns: string;
+      };
+      list_profit_loss_invoice_sources: {
+        Args: { p_limit: number; p_offset: number };
+        Returns: Array<{
+          id: string;
+          customer_name: string;
+          customer_trn: string;
+          invoice_number: string;
+          po_number: string | null;
+          invoice_date: string;
+          invoice_amount: number;
+          linked_record_id: string | null;
+        }>;
       };
     };
     Enums: Record<string, never>;

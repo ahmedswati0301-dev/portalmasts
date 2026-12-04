@@ -1,21 +1,19 @@
-import { getSupabaseClient } from "@/lib/supabase";
 import { documentTotals, lineAmount, round2 } from "@/services/calc";
-import type { DocumentRecord, InvoiceStatus, LineItem } from "@/types";
-import type { Database } from "@/types/database";
+import type { DocumentRecord, LineItem } from "@/types";
 import type { CollectionStore } from "@/services/storage/types";
-
-type InvoiceRow = Database["public"]["Tables"]["invoices"]["Row"];
-type ItemRow = Database["public"]["Tables"]["invoice_items"]["Row"];
-type InvoiceFilters = {
-  search?: string;
-  from?: string;
-  to?: string;
-  status?: InvoiceStatus;
-};
+import {
+  deleteInvoiceRow,
+  getInvoiceRows,
+  listInvoiceRows,
+  saveInvoiceRows,
+  type InvoiceFilters,
+  type InvoiceItemRow,
+  type InvoiceRow,
+} from "@/repositories/invoiceRepository";
 
 const numberValue = (value: number | string | null) => Number(value ?? 0);
 
-export function mapInvoiceRow(row: InvoiceRow, items: ItemRow[]): DocumentRecord {
+export function mapInvoiceRow(row: InvoiceRow, items: InvoiceItemRow[]): DocumentRecord {
   return {
     id: row.id,
     type: "tax_invoice",
@@ -93,46 +91,9 @@ function invoicePayload(doc: DocumentRecord) {
   };
 }
 
-async function requireSignedIn() {
-  const { data, error } = await getSupabaseClient().auth.getSession();
-  if (error) throw error;
-  if (!data.session) throw new Error("Sign in to Supabase to access tax invoices.");
-}
-
-async function loadItems(invoiceIds: string[]) {
-  if (invoiceIds.length === 0) return [];
-  const { data, error } = await getSupabaseClient()
-    .from("invoice_items")
-    .select("*")
-    .in("invoice_id", invoiceIds)
-    .order("created_at");
-  if (error) throw error;
-  return data;
-}
-
 export async function listInvoices(filters: InvoiceFilters = {}): Promise<DocumentRecord[]> {
-  await requireSignedIn();
-  const records: DocumentRecord[] = [];
-  const pageSize = 1000;
-  for (let offset = 0; ; offset += pageSize) {
-    let query = getSupabaseClient()
-      .from("invoices")
-      .select("*")
-      .order("invoice_date", { ascending: false });
-    if (filters.from) query = query.gte("invoice_date", filters.from);
-    if (filters.to) query = query.lte("invoice_date", filters.to);
-    if (filters.status) query = query.eq("status", filters.status);
-    const { data: invoices, error } = await query.range(offset, offset + pageSize - 1);
-    if (error) throw error;
-    const items = await loadItems(invoices.map((invoice) => invoice.id));
-    const grouped = new Map<string, ItemRow[]>();
-    for (const item of items)
-      grouped.set(item.invoice_id, [...(grouped.get(item.invoice_id) ?? []), item]);
-    records.push(
-      ...invoices.map((invoice) => mapInvoiceRow(invoice, grouped.get(invoice.id) ?? [])),
-    );
-    if (invoices.length < pageSize) break;
-  }
+  const rows = await listInvoiceRows(filters);
+  const records = rows.map(({ invoice, items }) => mapInvoiceRow(invoice, items));
   const search = filters.search?.trim().toLocaleLowerCase();
   return search
     ? records.filter(
@@ -144,20 +105,11 @@ export async function listInvoices(filters: InvoiceFilters = {}): Promise<Docume
 }
 
 export async function getInvoice(id: string): Promise<DocumentRecord | null> {
-  await requireSignedIn();
-  const { data: invoice, error } = await getSupabaseClient()
-    .from("invoices")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
-  if (error) throw error;
-  if (!invoice) return null;
-  const items = await loadItems([invoice.id]);
-  return mapInvoiceRow(invoice, items);
+  const rows = await getInvoiceRows(id);
+  return rows ? mapInvoiceRow(rows.invoice, rows.items) : null;
 }
 
 export async function saveInvoice(doc: DocumentRecord): Promise<DocumentRecord> {
-  await requireSignedIn();
   if (!doc.number.trim()) throw new Error("Enter an invoice number before saving.");
   const items = doc.items.map((item: LineItem) => ({
     id: item.id || crypto.randomUUID(),
@@ -170,12 +122,16 @@ export async function saveInvoice(doc: DocumentRecord): Promise<DocumentRecord> 
     vat_rate: doc.vatPercent,
     line_total: lineAmount(item),
   }));
-  const { data: id, error } = await getSupabaseClient().rpc("save_invoice", {
-    p_invoice: invoicePayload(doc),
-    p_items: items,
-  });
-  if (error) {
-    if (error.code === "23505") throw new Error("That invoice number is already in use.");
+  let id: string;
+  try {
+    id = await saveInvoiceRows({
+      p_invoice: invoicePayload(doc),
+      p_items: items,
+    });
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "23505") {
+      throw new Error("That invoice number is already in use.");
+    }
     throw error;
   }
   const saved = await getInvoice(id);
@@ -184,9 +140,7 @@ export async function saveInvoice(doc: DocumentRecord): Promise<DocumentRecord> 
 }
 
 export async function deleteInvoice(id: string): Promise<void> {
-  await requireSignedIn();
-  const { error } = await getSupabaseClient().from("invoices").delete().eq("id", id);
-  if (error) throw error;
+  await deleteInvoiceRow(id);
 }
 
 export const supabaseInvoiceStore: CollectionStore<DocumentRecord> = {

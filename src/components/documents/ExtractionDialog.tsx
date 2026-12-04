@@ -1,14 +1,28 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { formatLongDate, formatNumber } from "@/services/calc";
-import { countFound, extractFromFile, type ExtractedFields, type ExtractionProgress, type ExtractionResult } from "@/services/extraction";
-import type { CompanySettings } from "@/types";
+import {
+  countFound,
+  extractFromFile,
+  type ExtractedFields,
+  type ExtractionProgress,
+  type ExtractionResult,
+} from "@/services/extraction";
+import type { CompanySettings, DocType } from "@/types";
 
 interface Props {
   file: File | null;
+  type: DocType;
   settings: CompanySettings;
   onApply: (fields: ExtractedFields) => void;
   onClose: () => void;
@@ -19,15 +33,23 @@ type State =
   | { status: "error"; message: string }
   | { status: "done"; result: ExtractionResult };
 
-export function ExtractionDialog({ file, settings, onApply, onClose }: Props) {
-  const [state, setState] = useState<State>({ status: "running", progress: { stage: "Opening the file", progress: 0 } });
+export function ExtractionDialog({ file, type, settings, onApply, onClose }: Props) {
+  const [state, setState] = useState<State>({
+    status: "running",
+    progress: { stage: "Opening the file", progress: 0 },
+  });
 
   useEffect(() => {
     if (!file) return;
     let cancelled = false;
     setState({ status: "running", progress: { stage: "Opening the file", progress: 0 } });
-    const own = { name: settings.name, trn: settings.trn, email: settings.email, phone: settings.phone };
-    extractFromFile(file, own, (progress) => {
+    const own = {
+      name: settings.name,
+      trn: settings.trn,
+      email: settings.email,
+      phone: settings.phone,
+    };
+    extractFromFile(file, own, type, (progress) => {
       if (!cancelled) setState({ status: "running", progress });
     })
       .then((result) => {
@@ -35,7 +57,8 @@ export function ExtractionDialog({ file, settings, onApply, onClose }: Props) {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        const message = error instanceof Error ? error.message : "The file could not be read. Try another file.";
+        const message =
+          error instanceof Error ? error.message : "The file could not be read. Try another file.";
         setState({ status: "error", message });
       });
     return () => {
@@ -43,31 +66,45 @@ export function ExtractionDialog({ file, settings, onApply, onClose }: Props) {
     };
     // Company details are only used to tell the customer apart; a new file is what restarts the read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file]);
+  }, [file, type]);
 
   const fields = state.status === "done" ? state.result.fields : null;
   const rows: Array<[string, string]> = fields
-    ? ([
-        ["Document number", fields.number],
-        ["Date", fields.date ? formatLongDate(fields.date) : ""],
-        ["PO number", fields.poNumber],
-        ["Reference", fields.reference],
-        ["Customer name", fields.customerName],
-        ["Customer address", fields.customerAddress],
-        ["Customer TRN", fields.customerTrn],
-        ["Contact", [fields.customerAttention, fields.customerPhone, fields.customerEmail].filter(Boolean).join(" · ")],
-        ["Delivery location", fields.deliveryLocation],
-        ["Payment terms", fields.paymentTerms],
-        ["Validity", fields.validity],
-        ["Total on document", fields.total ? formatNumber(fields.total) : ""],
-      ] satisfies Array<[string, string]>).filter(([, value]) => value)
+    ? (
+        [
+          ["Document number", fields.number],
+          ["Date", fields.date ? formatLongDate(fields.date) : ""],
+          ["Due date", fields.dueDate ? formatLongDate(fields.dueDate) : ""],
+          ["PO number", fields.poNumber],
+          ["Reference", fields.reference],
+          ["Customer name", fields.customerName],
+          ["Customer address", fields.customerAddress],
+          ["Customer TRN", fields.customerTrn],
+          [
+            "Contact",
+            [fields.customerAttention, fields.customerPhone, fields.customerEmail]
+              .filter(Boolean)
+              .join(" · "),
+          ],
+          ["Delivery location", fields.deliveryLocation],
+          ["Payment terms", fields.paymentTerms],
+          ["Validity", fields.validity],
+          ["Total on document", fields.total ? formatNumber(fields.total) : ""],
+          ["Subtotal", fields.subtotal ? formatNumber(fields.subtotal) : ""],
+          ["VAT", fields.vat ? formatNumber(fields.vat) : ""],
+          ["VAT rate", fields.vatPercent ? `${formatNumber(fields.vatPercent)}%` : ""],
+          ["Discount", fields.discount ? formatNumber(fields.discount) : ""],
+        ] satisfies Array<[string, string]>
+      ).filter(([, value]) => value)
     : [];
 
   return (
     <Dialog open={!!file} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-display uppercase text-navy">Import data from image or PDF</DialogTitle>
+          <DialogTitle className="font-display uppercase text-navy">
+            Import data from image or PDF
+          </DialogTitle>
           <DialogDescription>{file?.name}</DialogDescription>
         </DialogHeader>
 
@@ -76,13 +113,17 @@ export function ExtractionDialog({ file, settings, onApply, onClose }: Props) {
             <p className="text-sm font-medium">{state.progress.stage}…</p>
             <Progress value={Math.round(state.progress.progress * 100)} />
             <p className="text-xs text-muted-foreground">
-              The file is read on this device and is not uploaded anywhere. Scans and photos take longer than text PDFs.
+              The file is read on this device and is not uploaded anywhere. Scans and photos take
+              longer than text PDFs.
             </p>
           </div>
         )}
 
         {state.status === "error" && (
-          <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+          <p
+            className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+            role="alert"
+          >
             <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {state.message}
           </p>
         )}
@@ -90,15 +131,11 @@ export function ExtractionDialog({ file, settings, onApply, onClose }: Props) {
         {state.status === "done" && fields && (
           <div className="space-y-4">
             <p className="flex items-start gap-2 text-sm">
-              {countFound(fields) > 0 ? (
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-              ) : (
-                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
-              )}
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
               <span>
                 {countFound(fields) > 0
                   ? `Found ${rows.length} detail${rows.length === 1 ? "" : "s"} and ${fields.items.length} item${fields.items.length === 1 ? "" : "s"}${state.result.usedOcr ? " by reading the scan" : ""}. Check them, then apply — you can still edit everything in the form before saving.`
-                  : "Text was read, but none of it could be matched to form fields. The text is shown below so you can copy from it."}
+                  : "Text extracted. No matching fields found. You can enter the details manually."}
               </span>
             </p>
             {rows.length > 0 && (
@@ -121,6 +158,7 @@ export function ExtractionDialog({ file, settings, onApply, onClose }: Props) {
                       <th className="px-2 py-1.5 text-right font-semibold">Qty</th>
                       <th className="px-2 py-1.5 font-semibold">UOM</th>
                       <th className="px-2 py-1.5 text-right font-semibold">Unit price</th>
+                      <th className="px-2 py-1.5 text-right font-semibold">Amount</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -130,16 +168,28 @@ export function ExtractionDialog({ file, settings, onApply, onClose }: Props) {
                         <td className="px-2 py-1.5">{item.description}</td>
                         <td className="px-2 py-1.5 text-right">{item.qty}</td>
                         <td className="px-2 py-1.5">{item.uom}</td>
-                        <td className="px-2 py-1.5 text-right">{item.unitPrice ? formatNumber(item.unitPrice) : ""}</td>
+                        <td className="px-2 py-1.5 text-right">
+                          {item.unitPrice ? formatNumber(item.unitPrice) : ""}
+                        </td>
+                        <td className="px-2 py-1.5 text-right">
+                          {item.amount ? formatNumber(item.amount) : ""}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-            <details className="rounded-md border border-border text-sm">
-              <summary className="cursor-pointer px-3 py-2 font-medium">Show all the text that was read</summary>
-              <pre className="max-h-56 overflow-auto whitespace-pre-wrap border-t border-border bg-muted p-3 text-xs">{state.result.text}</pre>
+            <details
+              open={countFound(fields) === 0}
+              className="rounded-md border border-border text-sm"
+            >
+              <summary className="cursor-pointer px-3 py-2 font-medium">
+                Show all the text that was read
+              </summary>
+              <pre className="max-h-56 overflow-auto whitespace-pre-wrap border-t border-border bg-muted p-3 text-xs">
+                {state.result.text}
+              </pre>
             </details>
           </div>
         )}
@@ -148,9 +198,12 @@ export function ExtractionDialog({ file, settings, onApply, onClose }: Props) {
           <Button type="button" variant="outline" onClick={onClose}>
             {state.status === "error" ? "Close" : "Cancel"}
           </Button>
-          {fields && countFound(fields) > 0 && (
-            <Button type="button" onClick={() => onApply(fields)}>
-              Apply to form
+          {fields && (
+            <Button
+              type="button"
+              onClick={() => (countFound(fields) > 0 ? onApply(fields) : onClose())}
+            >
+              {countFound(fields) > 0 ? "Apply to form" : "Continue"}
             </Button>
           )}
         </DialogFooter>

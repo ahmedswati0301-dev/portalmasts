@@ -40,7 +40,9 @@ export function NotificationCenter() {
     void syncNotifications(documents.data, drafts.data, activity.data)
       .then(() => queryClient.invalidateQueries({ queryKey: ["notifications"] }))
       .catch((error: unknown) =>
-        toast.error(error instanceof Error ? error.message : "Notifications could not be refreshed."),
+        toast.error(
+          error instanceof Error ? error.message : "Notifications could not be refreshed.",
+        ),
       );
   }, [documents.data, drafts.data, activity.data, queryClient]);
 

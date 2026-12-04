@@ -4,6 +4,7 @@ import { addCompanyLogo } from "./export-financial";
 import {
   enableTableFilter,
   reportFormats,
+  styleExecutiveSummary,
   styleReportSheet,
   styleTableHeader,
   styleTableRows,
@@ -36,7 +37,9 @@ export async function buildPnlWorkbook(
   ];
   for (const row of summaryRows) summary.addRow(row);
   styleTableRows(summary, 7, summary.rowCount, 2);
-  for (const row of [8, 9, 10, 11, 12]) summary.getCell(row, 2).numFmt = reportFormats.money;
+  styleExecutiveSummary(summary, 7, summary.rowCount);
+  for (const row of [8, 9, 10, 11, 12])
+    summary.getCell(row, 2).numFmt = reportFormats.money(currency);
   summary.getCell(13, 2).numFmt = reportFormats.percent;
 
   const details = workbook.addWorksheet("Invoice Details");
@@ -88,9 +91,12 @@ export async function buildPnlWorkbook(
   enableTableFilter(details, 6, last - 1, headers.length);
   for (let row = 7; row < last; row += 1) {
     details.getCell(row, 2).numFmt = reportFormats.date;
-    for (const column of [4, 5, 6, 7, 8]) details.getCell(row, column).numFmt = reportFormats.money;
+    for (const column of [4, 5, 6, 7, 8])
+      details.getCell(row, column).numFmt = reportFormats.money(currency);
     details.getCell(row, 9).numFmt = reportFormats.percent;
   }
+  for (const column of [4, 5, 6, 8])
+    totalRow.getCell(column).numFmt = reportFormats.money(currency);
   await addCompanyLogo(workbook, company);
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], {

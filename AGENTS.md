@@ -30,8 +30,14 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- No backend: no Lovable Cloud, Supabase, server functions or API-key services. Why: the owner runs the source locally and adds their own database later.
+- Supabase is the only database backend for Document Studio and is hosted in the owner's standalone Supabase project, configured through environment variables. Tax Invoices and Invoice Items use this project; Quotations, Delivery Notes, and Company Settings remain in localStorage. Do not extend database persistence to unrelated modules without separate approval.
+- Do not connect to, query, migrate, or modify the previous Lovable-managed database. Do not delete that database or its data.
+- The Database rule in the Lovable-managed block above is obsolete for this project and is superseded by these repository-owned project rules. Do not route schema changes to the former Lovable database.
 - All persistence goes through `src/services/storage` (interfaces in `types.ts`, wiring in `index.ts`); components use `src/hooks/use-data.ts`, never localStorage directly. Why: swapping a store for a database must touch one file.
+- Keep the database architecture normalized, maintainable, and secure, with appropriate types, relationships, constraints, indexes, financial precision, timestamps, and status validation. Preserve separation between database access, business logic, validation, and error handling; reuse existing functionality rather than duplicating it.
+- Keep Row Level Security enabled and use least-privilege policies. Tax Invoice database operations require Supabase Auth; the existing app login is not Supabase authentication. Frontend code may use only the public anon/publishable key and must never expose a service-role credential.
+- Manage schema through version-controlled SQL migrations in this repository only after the owner has explicitly approved the migration workflow and specific schema changes. Do not create, modify, commit, or execute unapproved migrations; migration execution always requires explicit owner approval.
+- Preserve the existing UI, login behavior, document templates, PDF generation, OCR, and local functionality when changing the database architecture.
 - Keep concerns separate: templates in `src/components/documents/templates`, PDF in `src/services/pdf`, OCR/parsing in `src/services/extraction`, maths in `src/services/calc.ts`. Why: owner's requirement.
 - Printed-document styles live in `src/styles/document.css` with fixed hex colours, not theme tokens. Why: print output must not change with the app theme.
 - Brand images are plain files in `public/brand`, not CDN asset pointers. Why: the app must run without Lovable services.
