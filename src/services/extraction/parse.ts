@@ -104,15 +104,32 @@ function firstMatch(texts: string[], re: RegExp, accept?: (value: string) => boo
 }
 
 /** Text found under a heading, restricted to the heading's own column. */
-function readColumn(lines: TextLine[], labelRe: RegExp, stopAt: number): string[] {
+function readColumn(
+  lines: TextLine[],
+  labelRe: RegExp,
+  stopAt: number,
+  preferredLabelRe?: RegExp,
+): string[] {
   for (let i = 0; i < Math.min(lines.length, stopAt); i++) {
     const segments = lines[i]?.segments ?? [];
-    const index = segments.findIndex(
-      (s) =>
-        labelRe.test(s.text) &&
-        s.text.length < 48 &&
-        !/delivered\s+by|supplier|seller/i.test(s.text),
-    );
+    const preferredIndex = preferredLabelRe
+      ? segments.findIndex(
+          (s) =>
+            preferredLabelRe.test(s.text) &&
+            !/ship|deliver/i.test(s.text) &&
+            s.text.length < 48 &&
+            !/supplier|seller/i.test(s.text),
+        )
+      : -1;
+    const index =
+      preferredIndex >= 0
+        ? preferredIndex
+        : segments.findIndex(
+            (s) =>
+              labelRe.test(s.text) &&
+              s.text.length < 48 &&
+              !/delivered\s+by|supplier|seller/i.test(s.text),
+          );
     const label = segments[index];
     if (!label) continue;
     const left = label.x0 - 0.015;
@@ -147,6 +164,68 @@ function readColumn(lines: TextLine[], labelRe: RegExp, stopAt: number): string[
 interface ParsedRow {
   item: ExtractedItem;
   amount: number;
+}
+
+interface ItemColumns {
+  code: number;
+  description: number;
+  qty: number;
+  uom: number;
+  unitPrice: number;
+  amount: number;
+}
+
+function findHeaderColumn(lines: TextLine[], start: number, pattern: RegExp): number {
+  for (let i = start; i < Math.min(lines.length, start + 3); i++) {
+    const segment = lines[i]?.segments.find((s) => pattern.test(s.text));
+    if (segment) return segment.x0;
+  }
+  return -1;
+}
+
+function findItemColumns(lines: TextLine[], start: number): ItemColumns | null {
+  const columns = {
+    code: findHeaderColumn(lines, start, /item\s*(?:number|no\.?|code)|\bsku\b|\bcode\b/i),
+    description: findHeaderColumn(lines, start, /\bdesc(?:ription)?\b|particular/i),
+    qty: findHeaderColumn(lines, start, /\b(?:qty|quantity|qnty)\b/i),
+    uom: findHeaderColumn(lines, start, /\buom\b|unit\s+of\s+measure/i),
+    unitPrice: findHeaderColumn(lines, start, /unit\s*price|unit\s*rate/i),
+    amount: findHeaderColumn(lines, start, /\bamount\b(?!.*\btotal\b)(?!.*\btax\b)/i),
+  };
+  return Object.values(columns).every((x) => x >= 0) ? columns : null;
+}
+
+function parsePositionedRow(line: TextLine, columns: ItemColumns): ParsedRow | null {
+  const between = (from: number, to: number) =>
+    clean(
+      line.segments
+        .filter((segment) => segment.x0 >= from && segment.x0 < to)
+        .map((segment) => segment.text)
+        .join(" "),
+    );
+  const code = between(columns.code, columns.description);
+  const description = between(columns.description, columns.qty);
+  const qtyText = between(columns.qty, columns.uom);
+  const uom = between(columns.uom, columns.unitPrice);
+  const priceText = between(columns.unitPrice, columns.amount);
+  const amountText = between(columns.amount, 2);
+  const numberIn = (text: string) => {
+    const token = text.match(/-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/)?.[0];
+    return token ? toNumber(token) : 0;
+  };
+  const qty = numberIn(qtyText);
+  if (!qty || (!code && !description)) return null;
+  return {
+    item: {
+      code: /^[A-Za-z0-9][\w./-]*$/.test(code) ? code : "",
+      description,
+      qty,
+      uom,
+      unitPrice: numberIn(priceText),
+      amount: numberIn(amountText),
+    },
+    amount: numberIn(amountText),
+  };
 }
 
 function parseRow(text: string, hasPrice: boolean, hasCode: boolean): ParsedRow | null {
@@ -194,7 +273,8 @@ function parseItems(lines: TextLine[]): { items: ExtractedItem[]; start: number;
   if (start < 0) return { items: [], start: -1, end: -1 };
   const header = texts[start] ?? "";
   const hasPrice = /(price|rate|amount|value)/i.test(header);
-  const hasCode = /(code|part\s*no|sku|item\s*no)/i.test(header);
+  const hasCode = /(code|part\s*no|sku|item\s*(?:no|number))/i.test(header);
+  const columns = hasCode && hasPrice ? findItemColumns(lines, start) : null;
 
   const rows: Array<{ item: ExtractedItem; after: number }> = [];
   let pending: string[] = [];
@@ -205,7 +285,9 @@ function parseItems(lines: TextLine[]): { items: ExtractedItem[]; start: number;
       end = i;
       break;
     }
-    const row = parseRow(text, hasPrice, hasCode);
+    const row = columns
+      ? parsePositionedRow(lines[i] ?? { segments: [] }, columns)
+      : parseRow(text, hasPrice, hasCode);
     if (row) {
       // Tall rows print their numbers level with the middle of a wrapped description, so the
       // description's first lines arrive before the row and as many again arrive after it.
@@ -293,7 +375,7 @@ export function parseDocument(
   fields.poNumber = firstMatch(
     texts,
     new RegExp(
-      `(?:\\bP\\.?O\\.?|purchase\\s*order|\\bLPO)(?!\\s*box)\\s*(?:/\\s*ref(?:erence)?\\.?)?\\s*(?:no\\.?|number|num\\.?|#)?${VALUE}([A-Za-z0-9][\\w\\-/]{2,})`,
+      `(?:\\bP\\.?O\\.?|purchase\\s*order|\\bLPO)(?![A-Za-z])(?!\\s*box)\\s*(?:/\\s*ref(?:erence)?\\.?)?\\s*(?:no\\.?|number|num\\.?|#)?${VALUE}([A-Za-z0-9][\\w\\-/]{2,})`,
       "i",
     ),
     hasDigit,
@@ -332,8 +414,8 @@ export function parseDocument(
   if (type !== "delivery_note") {
     fields.paymentTerms = firstMatch(
       texts,
-      new RegExp(`payment(?:\\s*terms?)?\\s*:\\s*${TO_GAP}`, "i"),
-    );
+      new RegExp(`payment(?:\\s*terms?)?\\s*:?\\s*${TO_GAP}`, "i"),
+    ).replace(/^[\s:.\-–]+/, "");
   }
   if (type !== "delivery_note" && !fields.paymentTerms) {
     const at = texts.findIndex((t) => /^payment\s*terms?\s*:?\s*$/i.test(clean(t)));
@@ -346,9 +428,12 @@ export function parseDocument(
   const beforeTable = table.start >= 0 ? table.start : lines.length;
 
   // Customer block: name, address lines, and any TRN / contact rows inside it.
-  const block = readColumn(lines, CUSTOMER_LABEL_RE, beforeTable).filter(
-    (l) => norm(l) !== norm(own.name),
-  );
+  const block = readColumn(
+    lines,
+    CUSTOMER_LABEL_RE,
+    beforeTable,
+    /\b(?:bill(?:ed)?\s*to|sold\s*to|quotation\s*to|quote\s*to|invoice(?:d)?\s*to|customer|client|buyer|consignee|m\/s)\b/i,
+  ).filter((l) => norm(l) !== norm(own.name));
   const address: string[] = [];
   for (const [index, raw] of block.entries()) {
     const line = clean(raw);
@@ -368,7 +453,15 @@ export function parseDocument(
       const phone = /\+?\d[\d\s\-()]{6,}\d/.exec(line)?.[0] ?? "";
       if (phone && norm(phone) !== norm(own.phone)) fields.customerPhone = clean(phone);
     } else if (index === 0) {
-      fields.customerName = line;
+      const companyAndAddress = /^(.+?\b(?:llc|pjsc|psc|fze|fzco|ltd|inc)\.?)\s*[,;]\s*(.+)$/i.exec(
+        line,
+      );
+      if (companyAndAddress) {
+        fields.customerName = clean(companyAndAddress[1] ?? "");
+        address.push(clean(companyAndAddress[2] ?? ""));
+      } else {
+        fields.customerName = line;
+      }
     } else if (
       index === 1 &&
       !address.length &&
@@ -391,14 +484,20 @@ export function parseDocument(
       const m = re.exec(text);
       return m ? lastNumber(text.slice(m.index).split(/\s{3,}(?=[A-Za-z])/)[0] ?? "") : 0;
     };
-    if (!fields.subtotal) fields.subtotal = part(/sub\s*-?\s*total/i);
-    if (!fields.vat) fields.vat = part(/\bvat\b(?!\s*is)/i);
-    if (!fields.total) fields.total = part(/(?:grand|net)\s*total|total\s*amount|amount\s*due/i);
+    const isExcludingVat = /\b(?:total\s+)?amount\b.*\bexcl\.?\s*vat\b/i.test(text);
+    if (!fields.subtotal)
+      fields.subtotal = part(/sub\s*-?\s*total|total\s+amount\s*\(\s*excl\.?\s*vat/i);
+    if (!fields.vat && !isExcludingVat) fields.vat = part(/\btax\s+amount\b|\bvat\b(?!\s*is)/i);
+    if (!fields.total && !isExcludingVat)
+      fields.total = part(/(?:grand|net)\s*total|total\s*amount|amount\s*due/i);
     if (!fields.vatPercent) {
       const vatRate = /\bvat\b[^0-9]{0,20}(\d{1,2}(?:\.\d+)?)\s*%/i.exec(text)?.[1];
       if (vatRate) fields.vatPercent = Number(vatRate);
     }
     if (!fields.discount) fields.discount = part(/\bdiscount(?:\s+amount)?\b/i);
+  }
+  if (!fields.vatPercent && fields.subtotal > 0 && fields.vat > 0) {
+    fields.vatPercent = Math.round((fields.vat / fields.subtotal) * 10000) / 100;
   }
 
   // Terms & conditions / additional instructions.

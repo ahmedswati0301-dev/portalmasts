@@ -16,6 +16,8 @@ const parse = (name: string, type: DocType) =>
     own,
     type,
   );
+const fixedColumns = (cells: string[], widths: number[]) =>
+  cells.map((cell, index) => cell.padEnd(widths[index] ?? 0)).join("   ");
 
 describe("extraction from the sample documents", () => {
   it("reads the delivery note", () => {
@@ -51,6 +53,105 @@ describe("extraction from the sample documents", () => {
     expect(f.items[1]?.description).toContain("Concrete Chute Bucket");
     expect(f).toMatchObject({ subtotal: 12150, vat: 607.5, total: 12757.5 });
     expect(f.vatPercent).toBe(5);
+  });
+
+  it("extracts purchase-order details and item amounts from separate table columns", () => {
+    const partyWidths = [30, 30, 44, 22, 18];
+    const itemWidths = [8, 14, 58, 18, 14, 8, 8, 16, 18, 12, 26];
+    const lines = [
+      fixedColumns(
+        ["Supplier Name", "Ship/Deliver To Client", "Bill To Location", "PO No.", "Date"],
+        partyWidths,
+      ),
+      fixedColumns(
+        [
+          "Ain General Trading LLC",
+          "GOLF District United Arab Emirates",
+          "AG Power LLC, Dubai United Arab Emirates",
+          "PO No. PO6311-0030843 / PR00167340",
+          "Date 27 Oct 2026",
+        ],
+        partyWidths,
+      ),
+      fixedColumns(["", "", "TRN: 100073868000003", "", ""], partyWidths),
+      "Payment Terms Payable 30 Days From the date of Invoice",
+      fixedColumns(
+        [
+          "Sl. No.",
+          "Item Number",
+          "Description",
+          "Instruction Type",
+          "Remeasure Type",
+          "Qty",
+          "UOM",
+          "Unit Price",
+          "Amount Excl. VAT",
+          "Tax Amt",
+          "Total Amount (Incl. VAT)",
+        ],
+        itemWidths,
+      ),
+      fixedColumns(
+        [
+          "1",
+          "PE-0089433",
+          "Table Wood Cutting Machine",
+          "",
+          "",
+          "1",
+          "Nos.",
+          "3,300.000",
+          "3,300.00",
+          "165.00",
+          "3,465.00",
+        ],
+        itemWidths,
+      ),
+      fixedColumns(
+        [
+          "2",
+          "PE-0089427",
+          "Vibrator pocker Needle - 60mm",
+          "",
+          "",
+          "2",
+          "Nos.",
+          "645.000",
+          "1,290.00",
+          "64.50",
+          "1,354.50",
+        ],
+        itemWidths,
+      ),
+      "Total Amount (excl. VAT)                              4,590.00",
+      "Tax Amount                                               229.50",
+      "Grand Total                                            4,819.50",
+    ].join("\n");
+    const positioned = linesFromLayoutText(lines);
+    const f = parseDocument(positioned, own, "tax_invoice");
+
+    expect(f.poNumber).toBe("PO6311-0030843");
+    expect(f.date).toBe("2026-10-27");
+    expect(f.customerName).toBe("AG Power LLC");
+    expect(f.customerAddress).toBe("Dubai United Arab Emirates");
+    expect(f.customerTrn).toBe("100073868000003");
+    expect(f.paymentTerms).toBe("Payable 30 Days From the date of Invoice");
+    expect(f.items).toHaveLength(2);
+    expect(f.items[0]).toMatchObject({
+      code: "PE-0089433",
+      description: "Table Wood Cutting Machine",
+      qty: 1,
+      uom: "Nos.",
+      unitPrice: 3300,
+      amount: 3300,
+    });
+    expect(f.items[1]).toMatchObject({
+      code: "PE-0089427",
+      qty: 2,
+      unitPrice: 645,
+      amount: 1290,
+    });
+    expect(f).toMatchObject({ subtotal: 4590, vat: 229.5, total: 4819.5, vatPercent: 5 });
   });
 
   it("reads the quotation", () => {
