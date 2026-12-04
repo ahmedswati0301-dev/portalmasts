@@ -63,6 +63,32 @@ describe("profit and loss", () => {
     });
   });
 
+  it("reports pre-VAT cost separately while calculating the inclusive-cost margin", () => {
+    const summary = pnlSummary([
+      {
+        id: "1",
+        invoiceNo: "A",
+        date: "2026-12-01",
+        customer: "",
+        invoiceAmount: 75_782.7,
+        costBeforeVat: 46_044.5,
+        vatAmount: null,
+        inputVatAmount: 2_302.23,
+        status: "finalized",
+        source: "profit_loss_record",
+        profitLoss: 27_435.97,
+      },
+    ]);
+
+    expect(summary).toMatchObject({
+      invoiceAmount: 75_782.7,
+      costBeforeVat: 46_044.5,
+      costInclVat: 48_346.73,
+      profit: 27_435.97,
+      margin: 36.2,
+    });
+  });
+
   it("excludes drafts and cancelled invoices from totals and monthly history", () => {
     const records = [
       {

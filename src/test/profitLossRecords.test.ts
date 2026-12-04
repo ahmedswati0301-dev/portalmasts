@@ -12,6 +12,16 @@ describe("calculateProfitLoss", () => {
     });
   });
 
+  it("matches the reported invoice, VAT-inclusive cost, profit, and margin", () => {
+    expect(calculateProfitLoss(75_782.7, [46_044.5])).toEqual({
+      costSubtotal: 46_044.5,
+      costVat: 2_302.23,
+      totalCost: 48_346.73,
+      profitLoss: 27_435.97,
+      marginPercentage: 36.2,
+    });
+  });
+
   it("treats blank costs as zero and returns a safe margin for a zero invoice", () => {
     expect(calculateProfitLoss(0, [0, 0, 0])).toEqual({
       costSubtotal: 0,

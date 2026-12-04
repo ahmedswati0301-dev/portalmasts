@@ -29,7 +29,7 @@ export async function buildPnlWorkbook(
   const summaryRows: Array<[string, number | string]> = [
     ["Financial records", summaryValues.count],
     ["Invoice amount", summaryValues.invoiceAmount],
-    ["Cost amount", summaryValues.costBeforeVat],
+    ["Cost before VAT", summaryValues.costBeforeVat],
     ["Recorded output VAT", summaryValues.vat ?? "Incomplete"],
     ["Cost including input VAT", summaryValues.costInclVat ?? "Not recorded"],
     ["Gross profit / loss", summaryValues.profit],
@@ -49,7 +49,7 @@ export async function buildPnlWorkbook(
     "Customer",
     "Source",
     "Invoice amount",
-    "Cost amount",
+    "Cost before VAT",
     "Output VAT",
     "Input VAT",
     "Profit / loss",

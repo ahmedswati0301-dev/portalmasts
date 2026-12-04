@@ -82,12 +82,12 @@ function ProfitLossPage() {
     Records: m.count,
     "Invoice amount": m.invoiceAmount,
     "Output VAT": m.vat,
-    "Cost amount": m.costBeforeVat,
+    "Cost before VAT": m.costBeforeVat,
     "Profit / loss": m.profit,
     "Margin %": m.margin,
   }));
   const split = [
-    { name: "Cost amount", value: summary.costBeforeVat, color: "var(--primary)" },
+    { name: "Cost before VAT", value: summary.costBeforeVat, color: "var(--primary)" },
     {
       name: summary.profit >= 0 ? "Profit" : "Loss",
       value: Math.abs(summary.profit),
@@ -191,7 +191,10 @@ function ProfitLossPage() {
           label="Total invoice amount"
           value={formatMoney(summary.invoiceAmount, currency)}
         />
-        <StatCard label="Cost amount" value={formatMoney(summary.costBeforeVat, currency)} />
+        <StatCard
+          label="Cost before VAT"
+          value={formatMoney(summary.costBeforeVat, currency)}
+        />
         <StatCard
           label="Output VAT"
           value={
@@ -221,7 +224,8 @@ function ProfitLossPage() {
       </div>
       <p className="text-xs text-muted-foreground">
         This ledger combines finalized Tax Invoices with standalone Profit &amp; Loss entries.
-        Output VAT is shown only when known; input VAT is included only when recorded.
+        Cost before VAT excludes input VAT. Total profit includes input VAT only when recorded,
+        and overall profit margin is total profit divided by invoice amount.
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -295,8 +299,8 @@ function ProfitLossPage() {
                               <strong>{formatMoney(monthData["Invoice amount"], currency)}</strong>
                             </p>
                             <p className="flex justify-between gap-4">
-                              <span className="text-muted-foreground">Cost amount</span>
-                              <strong>{formatMoney(monthData["Cost amount"], currency)}</strong>
+                              <span className="text-muted-foreground">Cost before VAT</span>
+                              <strong>{formatMoney(monthData["Cost before VAT"], currency)}</strong>
                             </p>
                             <p className="flex justify-between gap-4">
                               <span className="text-muted-foreground">Profit / loss</span>
@@ -334,7 +338,7 @@ function ProfitLossPage() {
                   />
                   <Bar
                     yAxisId="left"
-                    dataKey="Cost amount"
+                    dataKey="Cost before VAT"
                     fill="var(--primary)"
                     radius={[5, 5, 0, 0]}
                     maxBarSize={22}
@@ -450,7 +454,13 @@ function ProfitLossPage() {
                       {h}
                     </th>
                   ))}
-                  {["Source", "Invoice amount", "Cost amount", "Output VAT", "Profit / loss"].map(
+                  {[
+                    "Source",
+                    "Invoice amount",
+                    "Cost before VAT",
+                    "Output VAT",
+                    "Profit / loss",
+                  ].map(
                     (h) => (
                       <th
                         key={h}
