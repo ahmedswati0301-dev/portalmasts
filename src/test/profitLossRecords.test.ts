@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateProfitLoss } from "@/services/profitLossRecords";
+import { calculateProfitLoss, saveProfitLossRecord } from "@/services/profitLossRecords";
 
 describe("calculateProfitLoss", () => {
   it("calculates cost subtotal, 5% VAT, profit, and margin", () => {
@@ -31,5 +31,20 @@ describe("calculateProfitLoss", () => {
 
   it("rounds negative margin values consistently with numeric database rounding", () => {
     expect(calculateProfitLoss(200, [190.52]).marginPercentage).toBe(-0.03);
+  });
+
+  it("requires at least one cost item when saving a Profit & Loss record", async () => {
+    await expect(
+      saveProfitLossRecord({
+        customerName: "Customer",
+        customerTrn: "",
+        invoiceNumber: "INV-001",
+        poNumber: "",
+        invoiceDate: "2026-12-04",
+        invoiceAmount: 100,
+        linkedInvoiceId: null,
+        costItems: [],
+      }),
+    ).rejects.toThrow("Enter at least one cost amount.");
   });
 });

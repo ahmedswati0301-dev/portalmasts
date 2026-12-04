@@ -159,10 +159,14 @@ export function ProfitLossRecords() {
   const handleSave = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     try {
+      const enteredCosts = draft.costItems.filter((item) => item.amount.trim() !== "");
+      if (enteredCosts.length === 0) {
+        throw new Error("Enter at least one cost amount.");
+      }
       const record: ProfitLossRecordDraft = {
         ...draft,
         invoiceAmount: parseAmount(draft.invoiceAmount, "Invoice amount"),
-        costItems: draft.costItems.map((item) => ({
+        costItems: enteredCosts.map((item) => ({
           label: item.label.trim(),
           amount: parseAmount(item.amount, item.label || "Cost"),
           ...(item.sourceInvoiceItemId !== undefined
@@ -467,7 +471,8 @@ export function ProfitLossRecords() {
                 <div>
                   <h3 className="text-sm font-semibold text-navy">Internal Cost Items</h3>
                   <p className="text-xs text-muted-foreground">
-                    Cost items and cost VAT never appear on customer documents.
+                    Enter at least one cost amount to save. Cost items and cost VAT never appear on
+                    customer documents.
                   </p>
                 </div>
                 <Button

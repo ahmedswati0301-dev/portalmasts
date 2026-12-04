@@ -33,6 +33,9 @@ function validateDraft(draft: ProfitLossRecordDraft) {
   if (draft.costItems.some((item) => !Number.isFinite(item.amount) || item.amount < 0)) {
     throw new Error("Cost amounts must be non-negative numbers.");
   }
+  if (draft.costItems.length === 0) {
+    throw new Error("Enter at least one cost amount.");
+  }
 }
 
 export async function listProfitLossRecords(): Promise<ProfitLossRecord[]> {

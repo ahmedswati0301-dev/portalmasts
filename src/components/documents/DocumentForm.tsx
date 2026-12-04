@@ -340,7 +340,7 @@ export function DocumentForm({ doc, isSaved, saveUnavailable = false, onChange }
                   <Field
                     label={`Cost price (${doc.currency})`}
                     htmlFor={`item-cost-${item.id}`}
-                    hint="Internal only; never printed."
+                    hint="Optional; internal only and never printed."
                   >
                     <Input
                       id={`item-cost-${item.id}`}
@@ -422,9 +422,9 @@ export function DocumentForm({ doc, isSaved, saveUnavailable = false, onChange }
           {!completeCosts && (
             <p className="mt-1 text-xs text-muted-foreground">
               {doc.costBeforeVat > 0
-                ? "Historical invoice-level cost is retained until a cost price is entered for every item."
-                : "Enter a cost price for every item to complete the cost total."}{" "}
-              Cost prices are internal and never printed.
+                ? "Historical invoice-level cost is retained while item costs are incomplete."
+                : "Blank item costs are treated as unknown in item-profitability reports."}{" "}
+              Cost prices are optional, internal, and never printed.
             </p>
           )}
         </SectionCard>

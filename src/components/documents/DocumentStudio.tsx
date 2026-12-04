@@ -287,14 +287,6 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
       toast.error("Enter the customer name before saving.");
       return;
     }
-    if (
-      type === "tax_invoice" &&
-      !isSaved &&
-      doc.items.some((item) => item.unitCost === null || item.unitCost === undefined)
-    ) {
-      toast.error("Enter a cost price for every invoice item, or enter 0 when there is no cost.");
-      return;
-    }
     if (!doc.items.some((item) => item.description.trim() || item.code.trim())) {
       toast.error("Add at least one item with a description before saving.");
       return;
