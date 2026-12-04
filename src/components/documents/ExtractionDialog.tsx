@@ -149,7 +149,7 @@ export function ExtractionDialog({ file, type, settings, onApply, onClose }: Pro
               </dl>
             )}
             {fields.items.length > 0 && (
-              <div className="overflow-x-auto rounded-md border border-border">
+              <div className="app-table-scroll overflow-x-auto rounded-md border border-border">
                 <table className="w-full text-sm" data-testid="extracted-items">
                   <thead className="bg-navy text-left text-navy-foreground">
                     <tr>

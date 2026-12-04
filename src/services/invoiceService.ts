@@ -10,6 +10,7 @@ import {
   type InvoiceItemRow,
   type InvoiceRow,
 } from "@/repositories/invoiceRepository";
+import { cachedSessionQuery, clearSessionCache } from "@/services/storage/session-cache";
 
 const numberValue = (value: number | string | null) => Number(value ?? 0);
 
@@ -80,21 +81,20 @@ function invoicePayload(doc: DocumentRecord) {
 }
 
 export async function listInvoices(filters: InvoiceFilters = {}): Promise<DocumentRecord[]> {
-  const rows = await listInvoiceRows(filters);
-  const records = rows.map(({ invoice, items }) => mapInvoiceRow(invoice, items));
-  const search = filters.search?.trim().toLocaleLowerCase();
-  return search
-    ? records.filter(
-        (invoice) =>
-          invoice.number.toLocaleLowerCase().includes(search) ||
-          invoice.customer.name.toLocaleLowerCase().includes(search),
-      )
-    : records;
+  const search = filters.search?.trim().toLocaleLowerCase() ?? "";
+  const cacheKey = JSON.stringify({ ...filters, search });
+  return cachedSessionQuery("tax-invoices", cacheKey, async () => {
+    const rows = await listInvoiceRows({ ...filters, search: search || undefined });
+    const records = rows.map(({ invoice, items }) => mapInvoiceRow(invoice, items));
+    return records;
+  });
 }
 
 export async function getInvoice(id: string): Promise<DocumentRecord | null> {
-  const rows = await getInvoiceRows(id);
-  return rows ? mapInvoiceRow(rows.invoice, rows.items) : null;
+  return cachedSessionQuery("tax-invoice", id, async () => {
+    const rows = await getInvoiceRows(id);
+    return rows ? mapInvoiceRow(rows.invoice, rows.items) : null;
+  });
 }
 
 export async function saveInvoice(doc: DocumentRecord): Promise<DocumentRecord> {
@@ -112,13 +112,25 @@ export async function saveInvoice(doc: DocumentRecord): Promise<DocumentRecord> 
     p_invoice: invoicePayload(doc),
     p_items: items,
   });
+  await clearSessionCache("tax-invoices");
+  await clearSessionCache("tax-invoice");
+  await clearSessionCache("profit-loss");
+  await clearSessionCache("financials");
   const saved = await getInvoice(id);
   if (!saved) throw new Error("The invoice was saved, but could not be loaded again.");
+  await clearSessionCache("tax-invoices");
+  await clearSessionCache("tax-invoice");
+  await clearSessionCache("profit-loss");
+  await clearSessionCache("financials");
   return saved;
 }
 
 export async function deleteInvoice(id: string): Promise<void> {
   await deleteInvoiceRow(id);
+  await clearSessionCache("tax-invoices");
+  await clearSessionCache("tax-invoice");
+  await clearSessionCache("profit-loss");
+  await clearSessionCache("financials");
 }
 
 export const supabaseInvoiceStore: CollectionStore<DocumentRecord> = {

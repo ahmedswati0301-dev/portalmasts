@@ -225,7 +225,7 @@ export function ProfitLossRecords() {
         ) : records.data.length === 0 ? (
           <EmptyState>No internal Profit & Loss records yet.</EmptyState>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="app-table-scroll overflow-x-auto">
             <table className="w-full min-w-[1060px] text-sm">
               <thead className="bg-navy text-left text-navy-foreground">
                 <tr>

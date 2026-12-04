@@ -1,5 +1,5 @@
 import type { FinancialInvoice } from "@/types";
-import { invoiceVat, pnlSummary, round2 } from "@/services/calc";
+import { financialProfit, pnlSummary } from "@/services/calc";
 import { addCompanyLogo } from "./export-financial";
 import {
   enableTableFilter,
@@ -27,10 +27,10 @@ export async function buildPnlWorkbook(
   summary.addRow(["Financial KPI", "Value"]);
   styleTableHeader(summary, 6, 2);
   const summaryRows: Array<[string, number | string]> = [
-    ["Finalized invoices", summaryValues.count],
-    ["Revenue before VAT", summaryValues.invoiceAmount],
-    ["Cost before VAT", summaryValues.costBeforeVat],
-    ["Output VAT", summaryValues.vat],
+    ["Financial records", summaryValues.count],
+    ["Invoice amount", summaryValues.invoiceAmount],
+    ["Cost amount", summaryValues.costBeforeVat],
+    ["Recorded output VAT", summaryValues.vat ?? "Incomplete"],
     ["Cost including input VAT", summaryValues.costInclVat ?? "Not recorded"],
     ["Gross profit / loss", summaryValues.profit],
     ["Profit margin", summaryValues.margin / 100],
@@ -38,23 +38,24 @@ export async function buildPnlWorkbook(
   for (const row of summaryRows) summary.addRow(row);
   styleTableRows(summary, 7, summary.rowCount, 2);
   styleExecutiveSummary(summary, 7, summary.rowCount);
-  for (const row of [8, 9, 10, 11, 12])
+  for (const row of [9, 10, 11, 12, 13])
     summary.getCell(row, 2).numFmt = reportFormats.money(currency);
-  summary.getCell(13, 2).numFmt = reportFormats.percent;
+  summary.getCell(14, 2).numFmt = reportFormats.percent;
 
   const details = workbook.addWorksheet("Invoice Details");
   const headers = [
     "Invoice No.",
     "Date",
     "Customer",
-    "Revenue before VAT",
-    "Cost before VAT",
-    "VAT",
+    "Source",
+    "Invoice amount",
+    "Cost amount",
+    "Output VAT",
     "Input VAT",
-    "Gross profit",
+    "Profit / loss",
     "Margin",
   ];
-  details.columns = [22, 18, 38, 22, 22, 18, 18, 22, 14].map((width) => ({ width }));
+  details.columns = [22, 18, 38, 20, 22, 22, 18, 18, 22, 14].map((width) => ({ width }));
   styleReportSheet(
     details,
     "Finalized Invoice Details",
@@ -66,21 +67,22 @@ export async function buildPnlWorkbook(
   details.addRow(headers);
   styleTableHeader(details, 6, headers.length);
   for (const record of [...records].sort((a, b) => a.date.localeCompare(b.date))) {
-    const profit = round2(record.invoiceAmount - record.costBeforeVat);
+    const profit = financialProfit(record);
     details.addRow([
       record.invoiceNo,
       new Date(`${record.date}T00:00:00`),
       record.customer,
+      record.source === "tax_invoice" ? "Tax Invoice" : "Manual P&L",
       record.invoiceAmount,
       record.costBeforeVat,
-      invoiceVat(record),
+      record.vatAmount,
       record.inputVatAmount,
       profit,
       record.invoiceAmount ? profit / record.invoiceAmount : 0,
     ]);
   }
-  const totalRow = details.addRow(["TOTAL", null, null, null, null, null, null, null, null]);
-  for (const column of [4, 5, 6, 8]) {
+  const totalRow = details.addRow(["TOTAL", null, null, null, null, null, null, null, null, null]);
+  for (const column of [5, 6, 7, 9]) {
     const letter = details.getColumn(column).letter;
     totalRow.getCell(column).value = {
       formula: `SUM(${letter}7:${letter}${totalRow.number - 1})`,
@@ -91,11 +93,11 @@ export async function buildPnlWorkbook(
   enableTableFilter(details, 6, last - 1, headers.length);
   for (let row = 7; row < last; row += 1) {
     details.getCell(row, 2).numFmt = reportFormats.date;
-    for (const column of [4, 5, 6, 7, 8])
+    for (const column of [5, 6, 7, 8, 9])
       details.getCell(row, column).numFmt = reportFormats.money(currency);
-    details.getCell(row, 9).numFmt = reportFormats.percent;
+    details.getCell(row, 10).numFmt = reportFormats.percent;
   }
-  for (const column of [4, 5, 6, 8])
+  for (const column of [5, 6, 7, 9])
     totalRow.getCell(column).numFmt = reportFormats.money(currency);
   await addCompanyLogo(workbook, company);
   const buffer = await workbook.xlsx.writeBuffer();

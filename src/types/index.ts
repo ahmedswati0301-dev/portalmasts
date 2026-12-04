@@ -130,14 +130,17 @@ export interface FinancialInvoice {
   /** ISO date, yyyy-mm-dd */
   date: string;
   customer: string;
-  /** Revenue before output VAT. */
+  /** Amount recorded for the source: gross invoice amount for P&L records and tax invoices. */
   invoiceAmount: number;
   costBeforeVat: number;
-  /** Output VAT from the tax invoice. This is not input VAT on costs. */
-  vatAmount: number;
+  /** Output VAT is unknown for manually entered P&L records. */
+  vatAmount: number | null;
   /** Input VAT is unknown unless it is explicitly recorded. */
   inputVatAmount: number | null;
   status: InvoiceStatus;
+  source: "tax_invoice" | "profit_loss_record";
+  /** Source-calculated profit, since internal P&L records include cost VAT in their calculation. */
+  profitLoss: number;
 }
 
 export interface ProfitLossCostItem {

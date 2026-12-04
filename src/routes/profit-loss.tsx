@@ -25,11 +25,11 @@ import {
   formatLongDate,
   formatMoney,
   formatMonth,
+  financialProfit,
   invoiceVat,
   monthKey,
   pnlByMonth,
   pnlSummary,
-  round2,
   todayIso,
 } from "@/services/calc";
 import { buildPnlWorkbook } from "@/services/excel/export-pnl";
@@ -78,19 +78,23 @@ function ProfitLossPage() {
   const period = allTime ? "All time" : formatMonth(month);
   const history = pnlByMonth(all).map((m) => ({
     name: formatMonth(m.month).replace(/(\w{3})\w* (\d+)/, "$1 $2"),
-    Profit: Math.max(m.profit, 0),
-    Loss: Math.abs(Math.min(m.profit, 0)),
-    "Cost before VAT": m.costBeforeVat,
+    fullMonth: formatMonth(m.month),
+    Records: m.count,
+    "Invoice amount": m.invoiceAmount,
+    "Output VAT": m.vat,
+    "Cost amount": m.costBeforeVat,
+    "Profit / loss": m.profit,
     "Margin %": m.margin,
   }));
   const split = [
-    { name: "Cost before VAT", value: summary.costBeforeVat, color: "var(--primary)" },
+    { name: "Cost amount", value: summary.costBeforeVat, color: "var(--primary)" },
     {
       name: summary.profit >= 0 ? "Profit" : "Loss",
       value: Math.abs(summary.profit),
       color: summary.profit >= 0 ? "var(--success)" : "var(--destructive)",
     },
   ];
+  const mixTotal = split.reduce((sum, item) => sum + item.value, 0);
 
   const exportExcel = async () => {
     try {
@@ -108,10 +112,8 @@ function ProfitLossPage() {
     <div className="space-y-6">
       <PageTitle icon={ChartNoAxesCombined}>Profit &amp; Loss Analytics</PageTitle>
 
-      <ProfitLossRecords />
-
       {financials.isLoading && (
-        <p className="text-sm text-muted-foreground">Loading finalized Supabase invoices…</p>
+        <p className="text-sm text-muted-foreground">Loading combined financial records…</p>
       )}
       {financials.isError && (
         <p role="alert" className="text-sm text-destructive">
@@ -180,7 +182,7 @@ function ProfitLossPage() {
       <div className="flex justify-between text-sm text-muted-foreground">
         <span>{period}</span>
         <span>
-          {summary.count} financial invoice{summary.count === 1 ? "" : "s"} · {currency}
+          {summary.count} financial record{summary.count === 1 ? "" : "s"} · {currency}
         </span>
       </div>
 
@@ -189,8 +191,15 @@ function ProfitLossPage() {
           label="Total invoice amount"
           value={formatMoney(summary.invoiceAmount, currency)}
         />
-        <StatCard label="Cost before VAT" value={formatMoney(summary.costBeforeVat, currency)} />
-        <StatCard label="Total VAT" value={formatMoney(summary.vat, currency)} />
+        <StatCard label="Cost amount" value={formatMoney(summary.costBeforeVat, currency)} />
+        <StatCard
+          label="Output VAT"
+          value={
+            summary.vat === null
+              ? "Not recorded for all entries"
+              : formatMoney(summary.vat, currency)
+          }
+        />
         <StatCard
           label="Total cost including VAT"
           value={
@@ -211,21 +220,25 @@ function ProfitLossPage() {
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Total VAT is the invoice output VAT. Purchase input VAT is not recorded, so cost including
-        VAT is unavailable; profit is revenue before VAT less cost before VAT.
+        This ledger combines finalized Tax Invoices with standalone Profit &amp; Loss entries.
+        Output VAT is shown only when known; input VAT is included only when recorded.
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <SectionCard title="Revenue, Cost & Margin Trend">
+          <p className="mb-3 text-xs text-muted-foreground">
+            Compare invoice amounts, costs, profit or loss, and margin by month. Hover over a month
+            for its full breakdown.
+          </p>
           {history.length === 0 ? (
             <EmptyState>No invoices yet.</EmptyState>
           ) : (
-            <div className="h-[360px]">
+            <div className="h-[390px]">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
                   data={history}
-                  margin={{ top: 12, right: 12, left: 0, bottom: 4 }}
-                  barCategoryGap="24%"
+                  margin={{ top: 16, right: 8, left: 0, bottom: 4 }}
+                  barCategoryGap="18%"
                 >
                   <CartesianGrid
                     strokeDasharray="4 6"
@@ -263,21 +276,48 @@ function ProfitLossPage() {
                   />
                   <ReferenceLine y={0} yAxisId="left" stroke="var(--border)" />
                   <Tooltip
-                    formatter={(value, name) =>
-                      name === "Margin %"
-                        ? [`${Number(value).toFixed(2)}%`, name]
-                        : [formatMoney(Number(value), currency), name]
-                    }
-                    labelFormatter={(label) => String(label)}
-                    contentStyle={{
-                      backgroundColor: "var(--card)",
-                      borderColor: "var(--border)",
-                      color: "var(--foreground)",
-                      borderRadius: 12,
-                      padding: "10px 12px",
-                      boxShadow: "0 12px 30px oklch(0.08 0.03 260 / 22%)",
+                    content={({ active, label }) => {
+                      if (!active) return null;
+                      const monthData = history.find((item) => item.name === String(label));
+                      if (!monthData) return null;
+                      return (
+                        <div className="min-w-52 rounded-xl border border-border bg-card p-3 text-xs shadow-xl">
+                          <p className="mb-2 font-semibold text-foreground">
+                            {monthData.fullMonth}
+                          </p>
+                          <div className="space-y-1.5">
+                            <p className="flex justify-between gap-4">
+                              <span className="text-muted-foreground">Financial records</span>
+                              <strong>{monthData.Records}</strong>
+                            </p>
+                            <p className="flex justify-between gap-4">
+                              <span className="text-muted-foreground">Invoice amount</span>
+                              <strong>{formatMoney(monthData["Invoice amount"], currency)}</strong>
+                            </p>
+                            <p className="flex justify-between gap-4">
+                              <span className="text-muted-foreground">Cost amount</span>
+                              <strong>{formatMoney(monthData["Cost amount"], currency)}</strong>
+                            </p>
+                            <p className="flex justify-between gap-4">
+                              <span className="text-muted-foreground">Profit / loss</span>
+                              <strong>{formatMoney(monthData["Profit / loss"], currency)}</strong>
+                            </p>
+                            <p className="flex justify-between gap-4">
+                              <span className="text-muted-foreground">Output VAT</span>
+                              <strong>
+                                {monthData["Output VAT"] === null
+                                  ? "Incomplete"
+                                  : formatMoney(monthData["Output VAT"], currency)}
+                              </strong>
+                            </p>
+                            <p className="flex justify-between gap-4">
+                              <span className="text-muted-foreground">Margin</span>
+                              <strong>{monthData["Margin %"].toFixed(2)}%</strong>
+                            </p>
+                          </div>
+                        </div>
+                      );
                     }}
-                    labelStyle={{ color: "var(--foreground)" }}
                   />
                   <Legend
                     verticalAlign="top"
@@ -287,25 +327,26 @@ function ProfitLossPage() {
                   />
                   <Bar
                     yAxisId="left"
-                    dataKey="Profit"
-                    fill="var(--success)"
+                    dataKey="Invoice amount"
+                    fill="var(--chart-1)"
                     radius={[5, 5, 0, 0]}
-                    maxBarSize={28}
+                    maxBarSize={22}
                   />
                   <Bar
                     yAxisId="left"
-                    dataKey="Loss"
-                    fill="var(--destructive)"
-                    radius={[5, 5, 0, 0]}
-                    maxBarSize={28}
-                  />
-                  <Bar
-                    yAxisId="left"
-                    dataKey="Cost before VAT"
+                    dataKey="Cost amount"
                     fill="var(--primary)"
                     radius={[5, 5, 0, 0]}
-                    maxBarSize={28}
+                    maxBarSize={22}
                   />
+                  <Bar yAxisId="left" dataKey="Profit / loss" radius={[5, 5, 0, 0]} maxBarSize={22}>
+                    {history.map((item) => (
+                      <Cell
+                        key={item.fullMonth}
+                        fill={item["Profit / loss"] < 0 ? "var(--destructive)" : "var(--success)"}
+                      />
+                    ))}
+                  </Bar>
                   <Line
                     yAxisId="right"
                     dataKey="Margin %"
@@ -321,10 +362,13 @@ function ProfitLossPage() {
           )}
         </SectionCard>
         <SectionCard title="Cost & Profit Mix">
+          <p className="mb-3 text-xs text-muted-foreground">
+            The split compares recorded cost with profit or loss for {period.toLowerCase()}.
+          </p>
           {summary.invoiceAmount === 0 ? (
             <EmptyState>No invoices in this period.</EmptyState>
           ) : (
-            <div className="relative h-[360px]">
+            <div className="relative h-[390px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -344,7 +388,7 @@ function ProfitLossPage() {
                   </Pie>
                   <Tooltip
                     formatter={(value: number, name: string) => [
-                      formatMoney(value, currency),
+                      `${formatMoney(value, currency)} (${mixTotal ? ((value / mixTotal) * 100).toFixed(1) : "0.0"}%)`,
                       name,
                     ]}
                     contentStyle={{
@@ -367,7 +411,7 @@ function ProfitLossPage() {
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-x-0 top-[37%] text-center">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                  Revenue before VAT
+                  Invoice amount
                 </p>
                 <p className="mt-1 font-display text-lg font-semibold text-navy">
                   {formatMoney(summary.invoiceAmount, currency)}
@@ -391,8 +435,8 @@ function ProfitLossPage() {
         {rows.length === 0 ? (
           <EmptyState>No invoices in this period.</EmptyState>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
+          <div className="app-table-scroll overflow-x-auto">
+            <table className="w-full min-w-[980px] text-sm">
               <thead className="bg-navy text-left text-navy-foreground">
                 <tr>
                   {["Invoice No.", "Date", "Customer"].map((h) => (
@@ -400,9 +444,12 @@ function ProfitLossPage() {
                       {h}
                     </th>
                   ))}
-                  {["Invoice subtotal", "Cost before VAT", "Output VAT", "Profit / loss"].map(
+                  {["Source", "Invoice amount", "Cost amount", "Output VAT", "Profit / loss"].map(
                     (h) => (
-                      <th key={h} className="px-3 py-2.5 text-right font-semibold">
+                      <th
+                        key={h}
+                        className={`px-3 py-2.5 font-semibold ${h === "Source" ? "" : "text-right"}`}
+                      >
                         {h}
                       </th>
                     ),
@@ -411,12 +458,15 @@ function ProfitLossPage() {
               </thead>
               <tbody>
                 {rows.map((r) => {
-                  const profit = round2(r.invoiceAmount - r.costBeforeVat);
+                  const profit = financialProfit(r);
                   return (
                     <tr key={r.id} className="border-b border-border">
                       <td className="px-3 py-2.5 font-semibold text-navy">{r.invoiceNo}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">{formatLongDate(r.date)}</td>
                       <td className="max-w-56 truncate px-3 py-2.5">{r.customer}</td>
+                      <td className="px-3 py-2.5">
+                        {r.source === "tax_invoice" ? "Tax Invoice" : "Manual P&L"}
+                      </td>
                       <td className="px-3 py-2.5 text-right">
                         {formatMoney(r.invoiceAmount, currency)}
                       </td>
@@ -424,7 +474,9 @@ function ProfitLossPage() {
                         {formatMoney(r.costBeforeVat, currency)}
                       </td>
                       <td className="px-3 py-2.5 text-right">
-                        {formatMoney(invoiceVat(r), currency)}
+                        {r.vatAmount === null
+                          ? "Not recorded"
+                          : formatMoney(invoiceVat(r), currency)}
                       </td>
                       <td
                         className={
@@ -443,6 +495,8 @@ function ProfitLossPage() {
           </div>
         )}
       </SectionCard>
+
+      <ProfitLossRecords />
     </div>
   );
 }

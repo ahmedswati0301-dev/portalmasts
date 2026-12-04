@@ -8,6 +8,7 @@ import {
 } from "@/repositories/profitLossRepository";
 import type { ProfitLossStore } from "@/services/storage/types";
 import type { ProfitLossInvoiceSource, ProfitLossRecord, ProfitLossRecordDraft } from "@/types";
+import { cachedSessionQuery, clearSessionCache } from "@/services/storage/session-cache";
 
 function roundPercentage(value: number) {
   return (Math.sign(value) * Math.round((Math.abs(value) + Number.EPSILON) * 100)) / 100;
@@ -39,15 +40,17 @@ function validateDraft(draft: ProfitLossRecordDraft) {
 }
 
 export async function listProfitLossRecords(): Promise<ProfitLossRecord[]> {
-  return listProfitLossRows();
+  return cachedSessionQuery("profit-loss", "records", () => listProfitLossRows());
 }
 
 export async function getProfitLossRecord(id: string): Promise<ProfitLossRecord | null> {
-  return getProfitLossRow(id);
+  return cachedSessionQuery("profit-loss-record", id, () => getProfitLossRow(id));
 }
 
 export async function listProfitLossInvoiceSources(): Promise<ProfitLossInvoiceSource[]> {
-  return listProfitLossInvoiceSourceRows();
+  return cachedSessionQuery("profit-loss", "invoice-sources", () =>
+    listProfitLossInvoiceSourceRows(),
+  );
 }
 
 export async function saveProfitLossRecord(
@@ -59,13 +62,25 @@ export async function saveProfitLossRecord(
     invoiceAmount: round2(draft.invoiceAmount),
     costItems: draft.costItems.map((item) => ({ ...item, amount: round2(item.amount) })),
   });
+  await clearSessionCache("profit-loss");
+  await clearSessionCache("profit-loss-record");
+  await clearSessionCache("financials");
+  await clearSessionCache("tax-invoices");
   const saved = await getProfitLossRecord(savedId);
   if (!saved) throw new Error("The record was saved, but could not be loaded again.");
+  await clearSessionCache("profit-loss");
+  await clearSessionCache("profit-loss-record");
+  await clearSessionCache("financials");
+  await clearSessionCache("tax-invoices");
   return saved;
 }
 
 export async function deleteProfitLossRecord(id: string): Promise<void> {
-  return deleteProfitLossRow(id);
+  await deleteProfitLossRow(id);
+  await clearSessionCache("profit-loss");
+  await clearSessionCache("profit-loss-record");
+  await clearSessionCache("financials");
+  await clearSessionCache("tax-invoices");
 }
 
 export const supabaseProfitLossStore: ProfitLossStore = {

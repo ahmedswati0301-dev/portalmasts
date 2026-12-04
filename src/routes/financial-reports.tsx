@@ -16,7 +16,7 @@ import { useState } from "react";
 import { EmptyState, Field, PageTitle, SectionCard, StatCard } from "@/components/common/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useFinancialDocuments, useSettings } from "@/hooks/use-data";
+import { useFinancialDocuments, useFinancials, useSettings } from "@/hooks/use-data";
 import {
   costVsRevenue,
   customerSales,
@@ -29,6 +29,9 @@ import {
   formatLongDate,
   formatMoney,
   formatMonth,
+  financialProfit,
+  pnlByMonth,
+  pnlSummary,
   todayIso,
 } from "@/services/calc";
 import { DOC_ROUTES, type DocumentRecord } from "@/types";
@@ -48,7 +51,7 @@ function periodLabel(mode: RangeMode, month: string, year: string, from: string,
 }
 
 function matchesPeriod(
-  invoice: DocumentRecord,
+  invoice: Pick<DocumentRecord, "date">,
   mode: RangeMode,
   month: string,
   year: string,
@@ -63,6 +66,7 @@ function matchesPeriod(
 
 function FinancialReportsPage() {
   const financialDocuments = useFinancialDocuments();
+  const financials = useFinancials();
   const settings = useSettings();
   const [mode, setMode] = useState<RangeMode>("month");
   const [month, setMonth] = useState(() => todayIso().slice(0, 7));
@@ -71,6 +75,12 @@ function FinancialReportsPage() {
   const [to, setTo] = useState("");
   const all = financialDocuments.data ?? [];
   const records = all.filter((invoice) => matchesPeriod(invoice, mode, month, year, from, to));
+  const allFinancialEntries = financials.data ?? [];
+  const financialEntries = allFinancialEntries.filter((entry) =>
+    matchesPeriod(entry, mode, month, year, from, to),
+  );
+  const combinedSummary = pnlSummary(financialEntries);
+  const combinedByMonth = pnlByMonth(financialEntries);
   const allMonths = monthlyRevenue(all);
   const comparisons = new Map(allMonths.map((row) => [row.month, row]));
   const revenueMonths = monthlyRevenue(records)
@@ -107,6 +117,11 @@ function FinancialReportsPage() {
       {financialDocuments.isError && (
         <p role="alert" className="text-sm text-destructive">
           {financialDocuments.error.message}
+        </p>
+      )}
+      {financials.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {financials.error.message}
         </p>
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -174,8 +189,137 @@ function FinancialReportsPage() {
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
-        {period} · {records.length} finalized invoice{records.length === 1 ? "" : "s"} · {currency}
+        {period} · {combinedSummary.count} financial record
+        {combinedSummary.count === 1 ? "" : "s"} · {records.length} finalized Tax Invoice
+        {records.length === 1 ? "" : "s"} · {currency}
       </p>
+
+      <SectionCard title={`Combined Profit & Loss · ${period}`}>
+        <p className="mb-4 text-sm text-muted-foreground">
+          Combines standalone internal P&amp;L records with finalized Tax Invoices. Manual records
+          do not contain output VAT, so their VAT is not included in VAT-specific registers below.
+        </p>
+        <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Invoice amount"
+            value={formatMoney(combinedSummary.invoiceAmount, currency)}
+          />
+          <StatCard label="Financial records" value={String(combinedSummary.count)} />
+          <StatCard
+            label="Recorded output VAT"
+            value={
+              combinedSummary.vat === null
+                ? "Incomplete"
+                : formatMoney(combinedSummary.vat, currency)
+            }
+          />
+          <StatCard
+            label="Profit / loss"
+            value={formatMoney(combinedSummary.profit, currency)}
+            tone={combinedSummary.profit < 0 ? "bad" : "good"}
+          />
+        </div>
+        {financials.isLoading ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            Loading combined financial records…
+          </p>
+        ) : financialEntries.length === 0 ? (
+          <EmptyState>No financial records match this reporting period.</EmptyState>
+        ) : (
+          <>
+            <h3 className="mb-2 font-semibold">Month-wise totals</h3>
+            <div className="app-table-scroll overflow-x-auto">
+              <table className="mb-6 w-full min-w-[780px] text-sm">
+                <thead className="bg-navy text-left text-navy-foreground">
+                  <tr>
+                    {[
+                      "Month",
+                      "Records",
+                      "Invoice amount",
+                      "Cost amount",
+                      "Output VAT",
+                      "Profit / loss",
+                      "Margin",
+                    ].map((item) => (
+                      <th key={item} className="px-3 py-2.5 font-semibold">
+                        {item}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {combinedByMonth.map((row) => (
+                    <tr key={row.month} className="border-b border-border">
+                      <td className="px-3 py-2.5 font-medium">{formatMonth(row.month)}</td>
+                      <td className="px-3 py-2.5">{row.count}</td>
+                      <td className="px-3 py-2.5 text-right">
+                        {formatMoney(row.invoiceAmount, currency)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        {formatMoney(row.costBeforeVat, currency)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        {row.vat === null
+                          ? "Not recorded for all entries"
+                          : formatMoney(row.vat, currency)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        {formatMoney(row.profit, currency)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">{row.margin.toFixed(2)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <h3 className="mb-2 font-semibold">Financial record details</h3>
+            <div className="app-table-scroll overflow-x-auto">
+              <table className="w-full min-w-[900px] text-sm">
+                <thead className="bg-navy text-left text-navy-foreground">
+                  <tr>
+                    {[
+                      "Date",
+                      "Invoice",
+                      "Customer",
+                      "Source",
+                      "Invoice amount",
+                      "Cost amount",
+                      "Profit / loss",
+                    ].map((item) => (
+                      <th key={item} className="px-3 py-2.5 font-semibold">
+                        {item}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {financialEntries.map((entry) => (
+                    <tr key={`${entry.source}-${entry.id}`} className="border-b border-border">
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        {formatLongDate(entry.date)}
+                      </td>
+                      <td className="px-3 py-2.5 font-semibold">{entry.invoiceNo}</td>
+                      <td className="px-3 py-2.5">{entry.customer}</td>
+                      <td className="px-3 py-2.5">
+                        {entry.source === "tax_invoice" ? "Tax Invoice" : "Manual P&L"}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        {formatMoney(entry.invoiceAmount, currency)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        {formatMoney(entry.costBeforeVat, currency)}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        {formatMoney(financialProfit(entry), currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </SectionCard>
 
       {financialDocuments.data?.length === 0 && !financialDocuments.isLoading ? (
         <SectionCard>
@@ -216,7 +360,7 @@ function FinancialReportsPage() {
             {revenueMonths.length === 0 ? (
               <EmptyState>No finalized invoices in this reporting period.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="app-table-scroll overflow-x-auto">
                 <table className="w-full min-w-[760px] text-sm">
                   <thead className="bg-navy text-left text-navy-foreground">
                     <tr>
@@ -366,7 +510,7 @@ function FinancialReportsPage() {
                     currency,
                   )}
                 </p>
-                <div className="overflow-x-auto">
+                <div className="app-table-scroll overflow-x-auto">
                   <table className="w-full min-w-[760px] text-sm">
                     <thead className="bg-navy text-left text-navy-foreground">
                       <tr>
@@ -443,7 +587,7 @@ function FinancialReportsPage() {
             {customers.length === 0 ? (
               <EmptyState>No customer sales for this period.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="app-table-scroll overflow-x-auto">
                 <table className="w-full min-w-[720px] text-sm">
                   <thead className="bg-navy text-left text-navy-foreground">
                     <tr>
@@ -490,7 +634,7 @@ function FinancialReportsPage() {
             {items.length === 0 ? (
               <EmptyState>No invoice items are available for this period.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="app-table-scroll overflow-x-auto">
                 <table className="w-full min-w-[880px] text-sm">
                   <thead className="bg-navy text-left text-navy-foreground">
                     <tr>
@@ -543,7 +687,7 @@ function FinancialReportsPage() {
             {costs.length === 0 ? (
               <EmptyState>No cost and revenue records for this period.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="app-table-scroll overflow-x-auto">
                 <table className="w-full min-w-[720px] text-sm">
                   <thead className="bg-navy text-left text-navy-foreground">
                     <tr>

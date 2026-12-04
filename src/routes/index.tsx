@@ -300,9 +300,16 @@ function Dashboard() {
             <DashboardMetricCard
               label="Invoice amount"
               value={formatMoney(summary.invoiceAmount, currency)}
-              caption="This month"
+              caption="P&L records + finalized Tax Invoices this month"
               icon={Receipt}
               accent="orange"
+            />
+            <DashboardMetricCard
+              label="Financial records"
+              value={financials.isLoading ? "—" : String(summary.count)}
+              caption="P&L records + finalized Tax Invoices this month"
+              icon={FileText}
+              accent="violet"
             />
             <DashboardMetricCard
               label="Cost including VAT"
@@ -333,8 +340,8 @@ function Dashboard() {
             />
           </div>
           <p className="mt-4 rounded-lg bg-muted/60 px-3.5 py-3 text-xs leading-5 text-muted-foreground">
-            VAT shown in reports is output VAT. Input VAT on purchases is not recorded, so cost
-            including VAT may be unavailable.
+            This summary combines internal Profit &amp; Loss entries with finalized Tax Invoices.
+            VAT is shown only when recorded; input VAT may be unavailable.
           </p>
         </SectionCard>
       </div>

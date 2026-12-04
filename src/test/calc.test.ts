@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { amountInWords, documentTotals, nextDocumentNumber, pnlSummary } from "@/services/calc";
 
-const item = (qty: number, unitPrice: number) => ({ id: `${qty}-${unitPrice}`, code: "", description: "x", qty, uom: "Nos", unitPrice });
+const item = (qty: number, unitPrice: number) => ({
+  id: `${qty}-${unitPrice}`,
+  code: "",
+  description: "x",
+  qty,
+  uom: "Nos",
+  unitPrice,
+});
 
 describe("document totals", () => {
   it("adds 5% VAT to the subtotal, as on the sample tax invoice", () => {
@@ -15,13 +22,17 @@ describe("amount in words", () => {
     expect(amountInWords(12757.5, "AED")).toBe(
       "UAE Dirhams Twelve Thousand Seven Hundred Fifty Seven and Fifty Fils Only",
     );
-    expect(amountInWords(13860, "AED")).toBe("UAE Dirhams Thirteen Thousand Eight Hundred Sixty Only");
+    expect(amountInWords(13860, "AED")).toBe(
+      "UAE Dirhams Thirteen Thousand Eight Hundred Sixty Only",
+    );
   });
 });
 
 describe("document numbering", () => {
   it("continues from the highest number used with the prefix", () => {
-    expect(nextDocumentNumber("DN-AGT-", ["DN-AGT-00009", "DN-AGT-00003", "QT-AGT-00040"])).toBe("DN-AGT-00010");
+    expect(nextDocumentNumber("DN-AGT-", ["DN-AGT-00009", "DN-AGT-00003", "QT-AGT-00040"])).toBe(
+      "DN-AGT-00010",
+    );
     expect(nextDocumentNumber("QT-AGT-", [])).toBe("QT-AGT-00001");
   });
 });
@@ -39,16 +50,60 @@ describe("profit and loss", () => {
         vatAmount: 50,
         inputVatAmount: null,
         status: "finalized",
+        source: "tax_invoice",
+        profitLoss: 400,
       },
     ]);
-    expect(summary).toMatchObject({ costBeforeVat: 600, vat: 50, costInclVat: null, profit: 400, margin: 40 });
+    expect(summary).toMatchObject({
+      costBeforeVat: 600,
+      vat: 50,
+      costInclVat: null,
+      profit: 400,
+      margin: 40,
+    });
   });
 
   it("excludes drafts and cancelled invoices from totals and monthly history", () => {
     const records = [
-      { id: "1", invoiceNo: "A", date: "2026-12-01", customer: "", invoiceAmount: 1000, costBeforeVat: 600, vatAmount: 50, inputVatAmount: null, status: "finalized" as const },
-      { id: "2", invoiceNo: "B", date: "2026-12-02", customer: "", invoiceAmount: 500, costBeforeVat: 200, vatAmount: 25, inputVatAmount: null, status: "draft" as const },
-      { id: "3", invoiceNo: "C", date: "2026-12-03", customer: "", invoiceAmount: 200, costBeforeVat: 100, vatAmount: 10, inputVatAmount: null, status: "cancelled" as const },
+      {
+        id: "1",
+        invoiceNo: "A",
+        date: "2026-12-01",
+        customer: "",
+        invoiceAmount: 1000,
+        costBeforeVat: 600,
+        vatAmount: 50,
+        inputVatAmount: null,
+        status: "finalized" as const,
+        source: "tax_invoice" as const,
+        profitLoss: 400,
+      },
+      {
+        id: "2",
+        invoiceNo: "B",
+        date: "2026-12-02",
+        customer: "",
+        invoiceAmount: 500,
+        costBeforeVat: 200,
+        vatAmount: 25,
+        inputVatAmount: null,
+        status: "draft" as const,
+        source: "tax_invoice" as const,
+        profitLoss: 300,
+      },
+      {
+        id: "3",
+        invoiceNo: "C",
+        date: "2026-12-03",
+        customer: "",
+        invoiceAmount: 200,
+        costBeforeVat: 100,
+        vatAmount: 10,
+        inputVatAmount: null,
+        status: "cancelled" as const,
+        source: "tax_invoice" as const,
+        profitLoss: 100,
+      },
     ];
     expect(pnlSummary(records).count).toBe(1);
     expect(pnlSummary(records).invoiceAmount).toBe(1000);

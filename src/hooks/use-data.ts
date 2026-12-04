@@ -6,7 +6,7 @@ import {
   saveDocument,
 } from "@/services/documents";
 import { listInvoices } from "@/services/invoiceService";
-import { listProfitLossInvoices } from "@/services/profitLossService";
+import { listFinancialEntries } from "@/services/profitLossService";
 import { legacyTaxInvoiceStorage, storage } from "@/services/storage";
 import type {
   AppPreferences,
@@ -46,7 +46,7 @@ export const useAllDocuments = () =>
   useQuery({ queryKey: [...keys.documents, "all"], queryFn: listAllDocuments });
 
 export const useFinancials = () =>
-  useQuery({ queryKey: keys.financials, queryFn: listProfitLossInvoices });
+  useQuery({ queryKey: keys.financials, queryFn: listFinancialEntries });
 
 export const useProfitLossRecords = () =>
   useQuery({
@@ -142,6 +142,7 @@ export function useSaveProfitLossRecord() {
     mutationFn: (draft: ProfitLossRecordDraft) => storage.profitLossRecords.save(draft),
     onSuccess: async () => {
       await Promise.all([
+        client.invalidateQueries({ queryKey: keys.financials }),
         client.invalidateQueries({ queryKey: keys.profitLossRecords }),
         client.invalidateQueries({ queryKey: keys.profitLossInvoiceSources }),
       ]);
@@ -155,6 +156,7 @@ export function useDeleteProfitLossRecord() {
     mutationFn: (id: string) => storage.profitLossRecords.remove(id),
     onSuccess: async () => {
       await Promise.all([
+        client.invalidateQueries({ queryKey: keys.financials }),
         client.invalidateQueries({ queryKey: keys.profitLossRecords }),
         client.invalidateQueries({ queryKey: keys.profitLossInvoiceSources }),
       ]);

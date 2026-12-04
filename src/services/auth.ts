@@ -1,4 +1,5 @@
 import { getSupabaseClient } from "@/lib/supabase";
+import { clearSessionCache } from "@/services/storage/session-cache";
 
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "suspended";
 export type CompanyRole = "admin" | "member";
@@ -83,6 +84,7 @@ export async function updatePassword(password: string): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
+  await clearSessionCache();
   const { error } = await getSupabaseClient().auth.signOut();
   if (error) throw error;
 }

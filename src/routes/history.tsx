@@ -256,7 +256,7 @@ function HistoryPage() {
               : "Nothing has been saved yet. Documents appear here after you press Save."}
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="app-table-scroll overflow-x-auto">
             <table className="w-full min-w-[850px] text-sm">
               <thead className="bg-navy text-left text-navy-foreground">
                 <tr>
@@ -441,7 +441,7 @@ function HistoryPage() {
                   {selectedVersion.document.poNumber || selectedVersion.document.reference || "—"}
                 </p>
               </div>
-              <div className="overflow-x-auto rounded-md border">
+              <div className="app-table-scroll overflow-x-auto rounded-md border">
                 <table className="w-full min-w-[440px] text-sm">
                   <thead className="bg-navy text-left text-navy-foreground">
                     <tr>

@@ -303,6 +303,7 @@ DECLARE
   v_member_item_count integer;
   v_admin_company_id uuid;
   v_rpc_invoice_id uuid;
+  v_optional_cost_invoice_id uuid;
   v_rpc_record_id uuid;
   v_rpc_item_id uuid;
   v_second_rpc_invoice_id uuid;
@@ -323,6 +324,61 @@ BEGIN
     RAISE EXCEPTION 'The designated Auth user did not receive the expected RPC result.';
   END IF;
   v_admin_company_id := v_access.company_id;
+
+  v_optional_cost_invoice_id := public.save_invoice(
+    pg_catalog.jsonb_build_object(
+      'invoice_number', 'AUTHZ-TEST-COST-OPTIONAL-001',
+      'invoice_date', CURRENT_DATE,
+      'customer_name', 'Optional cost test',
+      'customer_address', 'Disposable fixture',
+      'status', 'finalized'
+    ),
+    pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+      'description', 'Item without a known cost',
+      'quantity', 1,
+      'uom', 'ea',
+      'unit_price', 20
+    ))
+  );
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.invoices AS i
+    JOIN public.invoice_items AS item ON item.invoice_id = i.id
+    WHERE i.id = v_optional_cost_invoice_id
+      AND i.total_cost = 0
+      AND item.unit_cost IS NULL
+  ) THEN
+    RAISE EXCEPTION 'A new invoice could not be saved with an unknown item cost.';
+  END IF;
+
+  PERFORM public.save_invoice(
+    pg_catalog.jsonb_build_object(
+      'id', v_optional_cost_invoice_id,
+      'invoice_number', 'AUTHZ-TEST-COST-OPTIONAL-001',
+      'invoice_date', CURRENT_DATE,
+      'customer_name', 'Optional cost test',
+      'customer_address', 'Disposable fixture',
+      'status', 'finalized'
+    ),
+    pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+      'description', 'Item with cost added later',
+      'quantity', 1,
+      'uom', 'ea',
+      'unit_price', 20,
+      'unit_cost', 8
+    ))
+  );
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.invoices AS i
+    JOIN public.invoice_items AS item ON item.invoice_id = i.id
+    WHERE i.id = v_optional_cost_invoice_id
+      AND i.total_cost = 8
+      AND item.unit_cost = 8
+  ) THEN
+    RAISE EXCEPTION 'An item cost could not be added after saving the invoice.';
+  END IF;
+  PERFORM public.delete_invoice(v_optional_cost_invoice_id);
 
   v_rpc_invoice_id := public.save_invoice(
     pg_catalog.jsonb_build_object(
