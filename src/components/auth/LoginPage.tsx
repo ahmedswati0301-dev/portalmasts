@@ -22,7 +22,7 @@ import {
 
 function DocumentIllustration() {
   return (
-    <div className="relative mx-auto mt-8 w-full max-w-[500px]">
+    <div className="relative mx-auto mt-6 w-full max-w-[450px]">
       <div className="absolute -left-8 top-12 size-28 rounded-full bg-[#FFA51F]/10 blur-2xl" />
       <div className="absolute -right-4 bottom-3 size-36 rounded-full bg-sky-300/10 blur-3xl" />
       <div className="relative overflow-hidden rounded-[26px] border border-white/15 bg-white/[0.07] p-5 shadow-[0_28px_70px_rgba(1,10,31,0.35)] backdrop-blur-sm sm:p-7">
@@ -194,30 +194,28 @@ export function LoginPage() {
 
   return (
     <main className="grid min-h-screen bg-[#F4F6FA] lg:grid-cols-[minmax(0,1.04fr)_minmax(500px,0.96fr)]">
-      <section className="relative hidden min-h-screen flex-col justify-between overflow-hidden bg-[linear-gradient(145deg,#142D70_0%,#10275F_42%,#0B1E4B_100%)] px-10 py-9 text-white lg:flex xl:px-16 xl:py-11">
+      <section className="relative hidden min-h-screen flex-col justify-between overflow-hidden bg-[linear-gradient(145deg,#142D70_0%,#10275F_42%,#0B1E4B_100%)] px-8 py-7 text-white lg:flex xl:px-12 xl:py-9">
         <div className="pointer-events-none absolute -right-40 -top-36 size-[460px] rounded-full border border-white/[0.07]" />
         <div className="pointer-events-none absolute -right-24 -top-20 size-[330px] rounded-full border border-white/[0.06]" />
         <div className="pointer-events-none absolute -bottom-44 -left-32 size-[520px] rounded-full border border-[#FFA51F]/10" />
         <div className="pointer-events-none absolute bottom-28 right-0 h-px w-32 bg-gradient-to-r from-transparent via-[#FFA51F]/65 to-transparent" />
 
-        <header className="relative z-10">
+        <header className="relative z-10 flex justify-center">
           <BrandLogo />
         </header>
 
-        <div className="relative z-10 mx-auto w-full max-w-[610px] py-10 xl:py-12">
+        <div className="relative z-10 mx-auto w-full max-w-[570px] py-7 text-center xl:py-9">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">
             <span className="size-1.5 rounded-full bg-[#FFA51F]" />
             Your business workspace
           </div>
-          <h1 className="font-display text-4xl font-semibold uppercase leading-[1.12] tracking-[0.035em] xl:text-5xl">
-            Document
-            <br />
-            <span className="text-[#FFA51F]">Studio</span>
+          <h1 className="font-display text-3xl font-semibold uppercase leading-[1.12] tracking-[0.035em] xl:text-4xl">
+            Admin Portal
           </h1>
           <p className="mt-4 text-sm font-medium tracking-[0.04em] text-white/80 xl:text-base">
             Business Document Management System
           </p>
-          <p className="mt-3 max-w-[440px] text-sm leading-6 text-white/60 xl:text-[15px]">
+          <p className="mx-auto mt-3 max-w-[440px] text-sm leading-6 text-white/60 xl:text-[15px]">
             Manage quotations, delivery notes and tax invoices in one place.
           </p>
 
@@ -233,18 +231,17 @@ export function LoginPage() {
         </footer>
       </section>
 
-      <section className="flex min-h-screen flex-col items-center justify-center px-5 py-7 sm:px-8 lg:px-10 xl:px-14">
-        <div className="mb-7 flex w-full max-w-[440px] items-center gap-3 lg:hidden">
-          <BrandLogo className="h-[54px] w-[214px] rounded-lg px-2.5" />
-        </div>
-
-        <div className="w-full max-w-[440px]">
-          <div className="mb-7 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#63708B]">
+      <section className="flex min-h-screen flex-col items-center justify-center px-5 py-6 sm:px-8 lg:px-8 xl:px-10">
+        <div className="w-full max-w-[400px]">
+          <div className="mb-4 flex justify-center lg:hidden">
+            <BrandLogo />
+          </div>
+          <div className="mb-5 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#63708B]">
             <ShieldCheck className="size-4 text-[#142D70]" aria-hidden="true" />
             Secure document workspace
           </div>
-          <div className="rounded-[22px] border border-[#E8ECF3] bg-white px-6 py-8 shadow-[0_24px_70px_rgba(20,45,112,0.09)] sm:px-9 sm:py-10">
-            <div className="mb-8">
+          <div className="rounded-[18px] border border-[#E8ECF3] bg-white px-5 py-6 shadow-[0_24px_70px_rgba(20,45,112,0.09)] sm:px-7 sm:py-8">
+            <div className="mb-6">
               <p className="mb-2 text-xs font-semibold uppercase tracking-[0.19em] text-[#FFA51F]">
                 {mode === "signup"
                   ? "Create your account"
@@ -254,7 +251,7 @@ export function LoginPage() {
                       ? "Choose a new password"
                       : "Welcome back"}
               </p>
-              <h2 className="font-display text-[32px] font-semibold leading-tight tracking-[0.01em] text-[#142D70] sm:text-[36px]">
+              <h2 className="font-display text-[28px] font-semibold leading-tight tracking-[0.01em] text-[#142D70] sm:text-[32px]">
                 {mode === "signup"
                   ? "Join Document Studio"
                   : mode === "recovery"
@@ -289,7 +286,7 @@ export function LoginPage() {
                     autoComplete="name"
                     value={displayName}
                     onChange={(event) => setDisplayName(event.target.value)}
-                    className="h-[50px] w-full rounded-xl border border-[#DDE3ED] bg-white px-3.5 text-sm text-[#142D70] outline-none focus:border-[#142D70] focus:ring-4 focus:ring-[#142D70]/[0.08]"
+                    className="h-[46px] w-full rounded-xl border border-[#DDE3ED] bg-white px-3.5 text-sm text-[#142D70] outline-none focus:border-[#142D70] focus:ring-4 focus:ring-[#142D70]/[0.08]"
                   />
                 </div>
               )}
@@ -302,7 +299,7 @@ export function LoginPage() {
                     Email address
                   </label>
                   <div
-                    className={`flex h-[50px] items-center gap-3 rounded-xl border bg-white px-3.5 transition focus-within:border-[#142D70] focus-within:ring-4 focus-within:ring-[#142D70]/[0.08] ${
+                    className={`flex h-[46px] items-center gap-3 rounded-xl border bg-white px-3.5 transition focus-within:border-[#142D70] focus-within:ring-4 focus-within:ring-[#142D70]/[0.08] ${
                       emailError ? "border-red-400" : "border-[#DDE3ED]"
                     }`}
                   >
@@ -341,7 +338,7 @@ export function LoginPage() {
                     {mode === "update-password" ? "New password" : "Password"}
                   </label>
                   <div
-                    className={`flex h-[50px] items-center gap-3 rounded-xl border bg-white px-3.5 transition focus-within:border-[#142D70] focus-within:ring-4 focus-within:ring-[#142D70]/[0.08] ${
+                    className={`flex h-[46px] items-center gap-3 rounded-xl border bg-white px-3.5 transition focus-within:border-[#142D70] focus-within:ring-4 focus-within:ring-[#142D70]/[0.08] ${
                       passwordError ? "border-red-400" : "border-[#DDE3ED]"
                     }`}
                   >
@@ -403,7 +400,7 @@ export function LoginPage() {
                     autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(event) => setConfirmPassword(event.target.value)}
-                    className="h-[50px] w-full rounded-xl border border-[#DDE3ED] bg-white px-3.5 text-sm text-[#142D70] outline-none focus:border-[#142D70] focus:ring-4 focus:ring-[#142D70]/[0.08]"
+                    className="h-[46px] w-full rounded-xl border border-[#DDE3ED] bg-white px-3.5 text-sm text-[#142D70] outline-none focus:border-[#142D70] focus:ring-4 focus:ring-[#142D70]/[0.08]"
                   />
                 </div>
               )}
@@ -441,7 +438,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="group flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#FFA51F] px-4 text-sm font-bold text-[#0B1E4B] shadow-[0_8px_18px_rgba(255,165,31,0.22)] transition hover:bg-[#FFB340] hover:shadow-[0_10px_24px_rgba(255,165,31,0.28)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FFA51F]/35 disabled:cursor-not-allowed disabled:opacity-70"
+                className="group flex h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FFA51F] px-4 text-sm font-bold text-[#0B1E4B] shadow-[0_8px_18px_rgba(255,165,31,0.22)] transition hover:bg-[#FFB340] hover:shadow-[0_10px_24px_rgba(255,165,31,0.28)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#FFA51F]/35 disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {isSubmitting ? (
                   <>
@@ -476,7 +473,7 @@ export function LoginPage() {
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => void handleGoogleSignIn()}
-                    className="h-[50px] w-full rounded-xl border border-[#DDE3ED] bg-white text-sm font-semibold text-[#24345B] transition hover:bg-[#F7F9FD] disabled:opacity-60"
+                    className="h-[46px] w-full rounded-xl border border-[#DDE3ED] bg-white text-sm font-semibold text-[#24345B] transition hover:bg-[#F7F9FD] disabled:opacity-60"
                   >
                     Continue with Google
                   </button>
