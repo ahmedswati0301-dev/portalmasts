@@ -6,7 +6,6 @@ import {
   HardDrive,
   History,
   LayoutGrid,
-  LogOut,
   Moon,
   Plus,
   Receipt,
@@ -14,6 +13,7 @@ import {
   SlidersHorizontal,
   Sun,
   Truck,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -41,9 +41,9 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { useAppPreferences, useSaveAppPreferences } from "@/hooks/use-data";
+import { useAuth } from "@/hooks/auth-context";
+import { useAppPreferences, useSaveAppPreferences, useUserProfile } from "@/hooks/use-data";
 import { SupabaseAuthPanel } from "./SupabaseAuthPanel";
-import { signOut } from "@/services/auth";
 import { GlobalSearch } from "./GlobalSearch";
 import { NotificationCenter } from "./NotificationCenter";
 import { DOC_ROUTES, type DocType } from "@/types";
@@ -58,7 +58,8 @@ type NavPath =
   | "/exports"
   | "/history"
   | "/team"
-  | "/settings";
+  | "/settings"
+  | "/profile";
 
 const NAV: Array<{
   label: string;
@@ -82,7 +83,13 @@ const NAV: Array<{
     ],
   },
   { label: "Records", items: [{ title: "Document History", to: "/history", icon: History }] },
-  { label: "Management", items: [{ title: "Team", to: "/team", icon: Users }] },
+  {
+    label: "Management",
+    items: [
+      { title: "Team", to: "/team", icon: Users },
+      { title: "My Profile", to: "/profile", icon: UserRound },
+    ],
+  },
   {
     label: "Settings",
     items: [{ title: "Company Settings", to: "/settings", icon: SlidersHorizontal }],
@@ -132,13 +139,7 @@ function AppSidebar() {
         ))}
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-4">
-        <div className="space-y-3">
-          <SupabaseAuthPanel />
-          <p className="flex items-start gap-2 text-xs leading-4 text-sidebar-foreground/70">
-            <HardDrive className="mt-0.5 size-3.5 shrink-0" />
-            Quotations, delivery notes and settings stay in this browser.
-          </p>
-        </div>
+        <SupabaseAuthPanel />
       </SidebarFooter>
     </Sidebar>
   );
@@ -147,6 +148,9 @@ function AppSidebar() {
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { session } = useAuth();
+  const user = session?.user;
+  const profile = useUserProfile(user?.id ?? "");
   const preferences = useAppPreferences();
   const savePreferences = useSaveAppPreferences();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -155,6 +159,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   const docType = (["/quotation", "/delivery-note", "/tax-invoice"] as const).includes(
     pathname as "/quotation" | "/delivery-note" | "/tax-invoice",
   );
+  const metadata = user?.user_metadata;
+  const profileName =
+    profile.data?.fullName ||
+    [
+      metadata?.["display_name"],
+      metadata?.["full_name"],
+      metadata?.["name"],
+      user?.email?.split("@")[0],
+    ]
+      .find((candidate): candidate is string => typeof candidate === "string" && !!candidate.trim())
+      ?.trim() ||
+    "My profile";
+  const profileInitials =
+    profileName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0] ?? "")
+      .join("")
+      .toUpperCase() || "U";
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", preferences.data?.theme === "dark");
@@ -264,22 +288,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <Command />
             </Button>
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await signOut();
-                  await router.navigate({ to: "/login" });
-                } catch (error) {
-                  toast.error(error instanceof Error ? error.message : "Could not sign out.");
-                }
-              }}
-              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium text-navy-foreground/90 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              aria-label="Sign out"
+            <Link
+              to="/profile"
+              className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full border border-white/30 bg-white/10 text-xs font-semibold text-navy-foreground transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label={`Open profile for ${profileName}`}
+              title={profileName}
             >
-              <LogOut className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Sign out</span>
-            </button>
+              {profile.data?.photo ? (
+                <img src={profile.data.photo} alt="" className="size-full object-cover" />
+              ) : (
+                profileInitials
+              )}
+            </Link>
           </header>
           <main className="min-w-0 flex-1 p-4 sm:p-7">{children}</main>
         </div>

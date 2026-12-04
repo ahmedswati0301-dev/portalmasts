@@ -15,6 +15,7 @@ import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as FinancialReportsRouteImport } from './routes/financial-reports'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProfitLossRouteImport } from './routes/profit-loss'
 import { Route as QuotationRouteImport } from './routes/quotation'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -51,6 +52,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfitLossRoute = ProfitLossRouteImport.update({
   id: '/profit-loss',
   path: '/profit-loss',
@@ -84,6 +90,7 @@ export interface FileRoutesByFullPath {
   '/financial-reports': typeof FinancialReportsRoute
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/profit-loss': typeof ProfitLossRoute
   '/quotation': typeof QuotationRoute
   '/settings': typeof SettingsRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/financial-reports': typeof FinancialReportsRoute
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/profit-loss': typeof ProfitLossRoute
   '/quotation': typeof QuotationRoute
   '/settings': typeof SettingsRoute
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/financial-reports': typeof FinancialReportsRoute
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/profit-loss': typeof ProfitLossRoute
   '/quotation': typeof QuotationRoute
   '/settings': typeof SettingsRoute
@@ -126,6 +135,7 @@ export interface FileRouteTypes {
     | '/financial-reports'
     | '/history'
     | '/login'
+    | '/profile'
     | '/profit-loss'
     | '/quotation'
     | '/settings'
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/financial-reports'
     | '/history'
     | '/login'
+    | '/profile'
     | '/profit-loss'
     | '/quotation'
     | '/settings'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/financial-reports'
     | '/history'
     | '/login'
+    | '/profile'
     | '/profit-loss'
     | '/quotation'
     | '/settings'
@@ -166,6 +178,7 @@ export interface RootRouteChildren {
   FinancialReportsRoute: typeof FinancialReportsRoute
   HistoryRoute: typeof HistoryRoute
   LoginRoute: typeof LoginRoute
+  ProfileRoute: typeof ProfileRoute
   ProfitLossRoute: typeof ProfitLossRoute
   QuotationRoute: typeof QuotationRoute
   SettingsRoute: typeof SettingsRoute
@@ -217,6 +230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profit-loss': {
       id: '/profit-loss'
       path: '/profit-loss'
@@ -262,6 +282,7 @@ const rootRouteChildren: RootRouteChildren = {
   FinancialReportsRoute: FinancialReportsRoute,
   HistoryRoute: HistoryRoute,
   LoginRoute: LoginRoute,
+  ProfileRoute: ProfileRoute,
   ProfitLossRoute: ProfitLossRoute,
   QuotationRoute: QuotationRoute,
   SettingsRoute: SettingsRoute,

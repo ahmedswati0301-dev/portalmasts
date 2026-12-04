@@ -108,6 +108,28 @@ export interface AppPreferences {
   recentSearches: string[];
 }
 
+export type ProfileDesignation =
+  "Director & CEO" | "Software Developer & Manager" | "Business Operation Manager";
+
+export interface ProfileSettings {
+  fullName: string;
+  designation: ProfileDesignation | "";
+  phone: string;
+  /** Data URL saved only in this browser. */
+  photo: string;
+  bio: string;
+  skills: string;
+  experience: string;
+  education: string;
+  certifications: string;
+}
+
+export const PROFILE_DESIGNATIONS: ProfileDesignation[] = [
+  "Director & CEO",
+  "Software Developer & Manager",
+  "Business Operation Manager",
+];
+
 export interface DocumentDraft {
   id: string;
   type: DocType;

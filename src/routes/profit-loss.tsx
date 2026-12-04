@@ -370,9 +370,9 @@ function ProfitLossPage() {
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        This ledger combines finalized Tax Invoices with standalone Profit &amp; Loss entries.
-        Cost before VAT excludes input VAT. Total profit includes input VAT only when recorded,
-        and overall profit margin is total profit divided by invoice amount.
+        This ledger combines finalized Tax Invoices with standalone Profit &amp; Loss entries. Cost
+        before VAT excludes input VAT. Total profit includes input VAT only when recorded, and
+        overall profit margin is total profit divided by invoice amount.
       </p>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -607,16 +607,14 @@ function ProfitLossPage() {
                     "Cost before VAT",
                     "Output VAT",
                     "Profit / loss",
-                  ].map(
-                    (h) => (
-                      <th
-                        key={h}
-                        className={`px-3 py-2.5 font-semibold ${h === "Source" ? "" : "text-right"}`}
-                      >
-                        {h}
-                      </th>
-                    ),
-                  )}
+                  ].map((h) => (
+                    <th
+                      key={h}
+                      className={`px-3 py-2.5 font-semibold ${h === "Source" ? "" : "text-right"}`}
+                    >
+                      {h}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>

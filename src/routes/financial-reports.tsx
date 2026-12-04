@@ -22,7 +22,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { useState } from "react";
-import { EmptyState, Field, PageTitle, SectionCard } from "@/components/common/ui";
+import { EmptyState, Field, PageTitle, SectionCard, StatCard } from "@/components/common/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFinancialDocuments, useFinancials, useSettings } from "@/hooks/use-data";
@@ -305,7 +305,9 @@ function FinancialReportsPage() {
             </div>
             <p
               className={`mt-3 font-display text-[25px] font-semibold leading-none ${
-                lossRecorded ? "text-rose-700 dark:text-rose-300" : "text-teal-700 dark:text-teal-300"
+                lossRecorded
+                  ? "text-rose-700 dark:text-rose-300"
+                  : "text-teal-700 dark:text-teal-300"
               }`}
             >
               {formatMoney(combinedSummary.profit, currency)}

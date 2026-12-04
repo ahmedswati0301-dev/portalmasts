@@ -14,6 +14,7 @@ import type {
   DocType,
   DocumentDraft,
   DocumentRecord,
+  ProfileSettings,
   ProfitLossRecordDraft,
   SupplierRecord,
   TeamMember,
@@ -40,6 +41,13 @@ const keys = {
 
 export const useSettings = () =>
   useQuery({ queryKey: keys.settings, queryFn: () => storage.settings.read() });
+
+export const useUserProfile = (userId: string) =>
+  useQuery({
+    queryKey: ["profile", userId],
+    queryFn: () => storage.profiles(userId).read(),
+    enabled: Boolean(userId),
+  });
 
 export const useDocuments = (type: DocType) =>
   useQuery({ queryKey: [...keys.documents, type], queryFn: () => storage.documents[type].list() });
@@ -114,6 +122,14 @@ export function useSaveSettings() {
   return useMutation({
     mutationFn: (value: CompanySettings) => storage.settings.write(value),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.settings }),
+  });
+}
+
+export function useSaveUserProfile(userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (value: ProfileSettings) => storage.profiles(userId).write(value),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["profile", userId] }),
   });
 }
 

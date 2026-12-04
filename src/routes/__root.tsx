@@ -154,10 +154,24 @@ function RootComponent() {
 
 function AuthLoading({ message = "Verifying your account…" }: { message?: string }) {
   return (
-    <main className="grid min-h-screen place-items-center bg-[#F4F6FA] px-5">
-      <div className="text-center">
-        <span className="mx-auto block size-8 animate-spin rounded-full border-4 border-[#142D70]/15 border-t-[#FFA51F]" />
-        <p className="mt-4 text-sm font-medium text-[#142D70]">{message}</p>
+    <main className="auth-loading" role="status" aria-live="polite" aria-busy="true">
+      <div className="auth-loading__glow auth-loading__glow--green" aria-hidden="true" />
+      <div className="auth-loading__glow auth-loading__glow--blue" aria-hidden="true" />
+      <div className="auth-loading__content">
+        <div className="auth-loading__emblem" aria-hidden="true">
+          <span className="auth-loading__ring auth-loading__ring--outer" />
+          <span className="auth-loading__ring auth-loading__ring--middle" />
+          <span className="auth-loading__ring auth-loading__ring--inner" />
+          <span className="auth-loading__logo">
+            <img src="/brand/mas-tech-sidebar.png" alt="" />
+          </span>
+        </div>
+        <p className="auth-loading__message">{message}</p>
+        <p className="auth-loading__detail">Preparing your secure workspace</p>
+        <div className="auth-loading__progress" aria-hidden="true">
+          <span />
+        </div>
+        <p className="auth-loading__brand">MAS TECH L.L.C. <span>·</span> DOCUMENT STUDIO</p>
       </div>
     </main>
   );

@@ -8,6 +8,7 @@ import type {
   DocumentRecord,
   DocumentVersion,
   ProfitLossRecord,
+  ProfileSettings,
   SupplierRecord,
   TeamMember,
 } from "@/types";
@@ -28,6 +29,7 @@ export type { CollectionStore, ProfitLossStore, SingletonStore } from "./types";
 export const storage: {
   documents: Record<DocType, CollectionStore<DocumentRecord>>;
   settings: SingletonStore<CompanySettings>;
+  profiles: (userId: string) => SingletonStore<ProfileSettings>;
   suppliers: CollectionStore<SupplierRecord>;
   team: CollectionStore<TeamMember>;
   activity: CollectionStore<ActivityEntry>;
@@ -43,6 +45,18 @@ export const storage: {
     tax_invoice: supabaseInvoiceStore,
   },
   settings: createLocalSingleton<CompanySettings>("ds.settings", DEFAULT_SETTINGS),
+  profiles: (userId) =>
+    createLocalSingleton<ProfileSettings>(`ds.profile.${userId}`, {
+      fullName: "",
+      designation: "",
+      phone: "",
+      photo: "",
+      bio: "",
+      skills: "",
+      experience: "",
+      education: "",
+      certifications: "",
+    }),
   suppliers: createLocalCollection<SupplierRecord>("ds.suppliers"),
   team: createLocalCollection<TeamMember>("ds.team"),
   activity: createLocalCollection<ActivityEntry>("ds.activity"),
