@@ -1,5 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ChartNoAxesCombined, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import {
+  BadgePercent,
+  ChartNoAxesCombined,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  Coins,
+  Download,
+  Receipt,
+  TrendingUp,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import { useState } from "react";
 import {
   Bar,
@@ -17,7 +29,7 @@ import {
   YAxis,
 } from "recharts";
 import { toast } from "sonner";
-import { EmptyState, Field, PageTitle, SectionCard, StatCard } from "@/components/common/ui";
+import { EmptyState, Field, PageTitle, SectionCard } from "@/components/common/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFinancials, useSettings } from "@/hooks/use-data";
@@ -61,6 +73,115 @@ function shiftMonth(key: string, by: number) {
   const [y, m] = key.split("-").map(Number);
   const d = new Date(y ?? 2000, (m ?? 1) - 1 + by, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function PnlMetricCard({
+  label,
+  value,
+  caption,
+  icon: Icon,
+  accent,
+  tone,
+}: {
+  label: string;
+  value: string;
+  caption: string;
+  icon: LucideIcon;
+  accent: "amber" | "blue" | "violet" | "orange" | "teal" | "green" | "red";
+  tone?: "good" | "bad";
+}) {
+  const palettes = {
+    amber: {
+      border: "border-amber-500/25",
+      surface: "from-amber-500/[0.12] via-amber-500/[0.035] to-card",
+      icon: "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+      stripe: "from-amber-500 via-amber-300/70",
+      glow: "bg-amber-400/15",
+      value: "text-navy",
+    },
+    blue: {
+      border: "border-sky-500/25",
+      surface: "from-sky-500/[0.12] via-sky-500/[0.035] to-card",
+      icon: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
+      stripe: "from-sky-500 via-sky-300/70",
+      glow: "bg-sky-400/15",
+      value: "text-navy",
+    },
+    violet: {
+      border: "border-violet-500/25",
+      surface: "from-violet-500/[0.11] via-violet-500/[0.035] to-card",
+      icon: "bg-violet-500/12 text-violet-700 dark:text-violet-300",
+      stripe: "from-violet-500 via-violet-300/70",
+      glow: "bg-violet-400/15",
+      value: "text-navy",
+    },
+    orange: {
+      border: "border-orange-500/25",
+      surface: "from-orange-500/[0.11] via-orange-500/[0.035] to-card",
+      icon: "bg-orange-500/12 text-orange-700 dark:text-orange-300",
+      stripe: "from-orange-500 via-orange-300/70",
+      glow: "bg-orange-400/15",
+      value: "text-navy",
+    },
+    teal: {
+      border: "border-teal-500/25",
+      surface: "from-teal-500/[0.11] via-teal-500/[0.035] to-card",
+      icon: "bg-teal-500/12 text-teal-700 dark:text-teal-300",
+      stripe: "from-teal-500 via-teal-300/70",
+      glow: "bg-teal-400/15",
+      value: "text-navy",
+    },
+    green: {
+      border: "border-emerald-500/25",
+      surface: "from-emerald-500/[0.12] via-emerald-500/[0.035] to-card",
+      icon: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+      stripe: "from-emerald-500 via-emerald-300/70",
+      glow: "bg-emerald-400/15",
+      value: "text-success",
+    },
+    red: {
+      border: "border-rose-500/25",
+      surface: "from-rose-500/[0.12] via-rose-500/[0.035] to-card",
+      icon: "bg-rose-500/12 text-rose-700 dark:text-rose-300",
+      stripe: "from-rose-500 via-rose-300/70",
+      glow: "bg-rose-400/15",
+      value: "text-destructive",
+    },
+  } as const;
+  const palette = palettes[accent];
+  const valueTone =
+    tone === "good" ? "text-success" : tone === "bad" ? "text-destructive" : palette.value;
+
+  return (
+    <article
+      className={`group relative min-h-[148px] overflow-hidden rounded-2xl border ${palette.border} bg-gradient-to-br ${palette.surface} p-5 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lg`}
+    >
+      <div
+        className={`pointer-events-none absolute -right-8 -top-10 size-28 rounded-full ${palette.glow} blur-2xl transition group-hover:scale-125`}
+      />
+      <div
+        className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${palette.stripe} to-transparent`}
+      />
+      <div className="relative flex h-full flex-col justify-between gap-5">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+            {label}
+          </p>
+          <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${palette.icon}`}>
+            <Icon className="size-5" aria-hidden="true" />
+          </span>
+        </div>
+        <div>
+          <p
+            className={`break-words font-display text-[25px] font-semibold leading-tight sm:text-[27px] ${valueTone}`}
+          >
+            {value}
+          </p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{caption}</p>
+        </div>
+      </div>
+    </article>
+  );
 }
 
 function ProfitLossPage() {
@@ -186,39 +307,65 @@ function ProfitLossPage() {
         </span>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <PnlMetricCard
           label="Total invoice amount"
           value={formatMoney(summary.invoiceAmount, currency)}
+          caption="Combined revenue for the selected period"
+          icon={Receipt}
+          accent="amber"
         />
-        <StatCard
+        <PnlMetricCard
           label="Cost before VAT"
           value={formatMoney(summary.costBeforeVat, currency)}
+          caption="Recorded costs, excluding input VAT"
+          icon={Wallet}
+          accent="blue"
         />
-        <StatCard
+        <PnlMetricCard
           label="Output VAT"
           value={
             summary.vat === null
               ? "Not recorded for all entries"
               : formatMoney(summary.vat, currency)
           }
+          caption={
+            summary.vat === null
+              ? "VAT details are incomplete for this period"
+              : "VAT collected across recorded entries"
+          }
+          icon={summary.vat === null ? CircleAlert : BadgePercent}
+          accent={summary.vat === null ? "orange" : "violet"}
         />
-        <StatCard
+        <PnlMetricCard
           label="Total cost including VAT"
           value={
             summary.costInclVat === null
               ? "Not recorded"
               : formatMoney(summary.costInclVat, currency)
           }
+          caption={
+            summary.costInclVat === null
+              ? "Input VAT is not available for every entry"
+              : "Includes input VAT where recorded"
+          }
+          icon={Coins}
+          accent="orange"
         />
-        <StatCard
+        <PnlMetricCard
           label="Total profit / loss"
           value={formatMoney(summary.profit, currency)}
+          caption="Net result after recorded costs"
+          icon={TrendingUp}
+          accent={summary.profit < 0 ? "red" : "green"}
           tone={summary.profit < 0 ? "bad" : "good"}
         />
-        <StatCard
+        <PnlMetricCard
           label="Overall profit margin"
           value={`${summary.margin.toFixed(2)}%`}
+          caption="Profit as a share of invoice amount"
+          icon={BadgePercent}
+          accent={summary.margin < 0 ? "red" : "teal"}
           tone={summary.margin < 0 ? "bad" : "good"}
         />
       </div>

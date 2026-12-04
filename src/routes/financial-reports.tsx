@@ -11,9 +11,18 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ChartNoAxesCombined, Download } from "lucide-react";
+import {
+  ChartNoAxesCombined,
+  CircleAlert,
+  Download,
+  Files,
+  ReceiptText,
+  ShieldCheck,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { useState } from "react";
-import { EmptyState, Field, PageTitle, SectionCard, StatCard } from "@/components/common/ui";
+import { EmptyState, Field, PageTitle, SectionCard } from "@/components/common/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFinancialDocuments, useFinancials, useSettings } from "@/hooks/use-data";
@@ -107,6 +116,8 @@ function FinancialReportsPage() {
   const profit = revenue - cost;
   const margin = revenue ? (profit / revenue) * 100 : 0;
   const period = periodLabel(mode, month, year, from, to);
+  const vatIncomplete = combinedSummary.vat === null;
+  const lossRecorded = combinedSummary.profit < 0;
 
   return (
     <div className="space-y-6">
@@ -194,30 +205,112 @@ function FinancialReportsPage() {
         {records.length === 1 ? "" : "s"} · {currency}
       </p>
 
-      <SectionCard title={`Combined Profit & Loss · ${period}`}>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Combines standalone internal P&amp;L records with finalized Tax Invoices. Manual records
-          do not contain output VAT, so their VAT is not included in VAT-specific registers below.
-        </p>
+      <SectionCard
+        title={`Combined Profit & Loss · ${period}`}
+        className="overflow-hidden rounded-xl"
+      >
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/[0.12] via-primary/[0.04] to-card px-4 py-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+            <ChartNoAxesCombined className="size-5" />
+          </span>
+          <p className="text-sm leading-6 text-muted-foreground">
+            Combines standalone internal P&amp;L records with finalized Tax Invoices. Manual records
+            do not contain output VAT, so their VAT is not included in VAT-specific registers below.
+          </p>
+        </div>
         <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            label="Invoice amount"
-            value={formatMoney(combinedSummary.invoiceAmount, currency)}
-          />
-          <StatCard label="Financial records" value={String(combinedSummary.count)} />
-          <StatCard
-            label="Recorded output VAT"
-            value={
-              combinedSummary.vat === null
-                ? "Incomplete"
-                : formatMoney(combinedSummary.vat, currency)
-            }
-          />
-          <StatCard
-            label="Profit / loss"
-            value={formatMoney(combinedSummary.profit, currency)}
-            tone={combinedSummary.profit < 0 ? "bad" : "good"}
-          />
+          <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-amber-200/70 bg-gradient-to-br from-amber-50/90 via-card to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-amber-400/20 dark:from-amber-400/[0.08]">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Invoice amount
+              </p>
+              <span className="grid size-9 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300">
+                <ReceiptText className="size-4" />
+              </span>
+            </div>
+            <p className="mt-3 font-display text-[25px] font-semibold leading-none text-navy">
+              {formatMoney(combinedSummary.invoiceAmount, currency)}
+            </p>
+          </article>
+          <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-sky-200/70 bg-gradient-to-br from-sky-50/90 via-card to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-sky-400/20 dark:from-sky-400/[0.08]">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Financial records
+              </p>
+              <span className="grid size-9 place-items-center rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300">
+                <Files className="size-4" />
+              </span>
+            </div>
+            <p className="mt-3 font-display text-[25px] font-semibold leading-none text-navy">
+              {combinedSummary.count}
+            </p>
+          </article>
+          <article
+            className={`group relative min-h-[126px] overflow-hidden rounded-xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
+              vatIncomplete
+                ? "border-orange-200/70 bg-gradient-to-br from-orange-50/90 via-card to-card dark:border-orange-400/20 dark:from-orange-400/[0.08]"
+                : "border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 via-card to-card dark:border-emerald-400/20 dark:from-emerald-400/[0.08]"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Recorded output VAT
+              </p>
+              <span
+                className={`grid size-9 place-items-center rounded-lg ${
+                  vatIncomplete
+                    ? "bg-orange-100 text-orange-700 dark:bg-orange-400/10 dark:text-orange-300"
+                    : "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
+                }`}
+              >
+                {vatIncomplete ? (
+                  <CircleAlert className="size-4" />
+                ) : (
+                  <ShieldCheck className="size-4" />
+                )}
+              </span>
+            </div>
+            <p
+              className={`mt-3 font-display text-[25px] font-semibold leading-none ${
+                vatIncomplete ? "text-orange-700 dark:text-orange-300" : "text-navy"
+              }`}
+            >
+              {vatIncomplete ? "Incomplete" : formatMoney(combinedSummary.vat, currency)}
+            </p>
+          </article>
+          <article
+            className={`group relative min-h-[126px] overflow-hidden rounded-xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
+              lossRecorded
+                ? "border-rose-200/70 bg-gradient-to-br from-rose-50/90 via-card to-card dark:border-rose-400/20 dark:from-rose-400/[0.08]"
+                : "border-teal-200/70 bg-gradient-to-br from-teal-50/90 via-card to-card dark:border-teal-400/20 dark:from-teal-400/[0.08]"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                Profit / loss
+              </p>
+              <span
+                className={`grid size-9 place-items-center rounded-lg ${
+                  lossRecorded
+                    ? "bg-rose-100 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300"
+                    : "bg-teal-100 text-teal-700 dark:bg-teal-400/10 dark:text-teal-300"
+                }`}
+              >
+                {lossRecorded ? (
+                  <TrendingDown className="size-4" />
+                ) : (
+                  <TrendingUp className="size-4" />
+                )}
+              </span>
+            </div>
+            <p
+              className={`mt-3 font-display text-[25px] font-semibold leading-none ${
+                lossRecorded ? "text-rose-700 dark:text-rose-300" : "text-teal-700 dark:text-teal-300"
+              }`}
+            >
+              {formatMoney(combinedSummary.profit, currency)}
+            </p>
+          </article>
         </div>
         {financials.isLoading ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
