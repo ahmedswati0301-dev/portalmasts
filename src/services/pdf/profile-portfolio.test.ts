@@ -4,24 +4,24 @@ import type { CompanySettings, ProfileSettings } from "@/types";
 import { buildProfilePortfolioPdf } from "./profile-portfolio";
 
 const profile: ProfileSettings = {
-  fullName: "Ahmed Swati",
+  fullName: "Alex Morgan",
   designation: "Software Developer & Manager",
   phone: "+971 50 123 4567",
   photo: "",
   bio: "Experienced software and operations manager.",
   skills: "Software development\nTeam leadership",
-  experience: "Software Manager | MAS Tech | 2021-Present",
+  experience: "Software Manager | Example Company | 2021-Present",
   education: "Bachelor of Science | Example University | 2020",
   certifications: "Project Management Professional | PMI | 2022",
 };
 
 const company: CompanySettings = {
-  name: "MAS Tech L.L.C.",
+  name: "Example Company LLC",
   nameArabic: "",
   logo: "",
   address: "Dubai, United Arab Emirates",
-  phone: "+971 4 123 4567",
-  email: "info@example.com",
+  phone: "+1 555 010 1234",
+  email: "contact@example.com",
   trn: "100000000000003",
   supplierNo: "SUP-100",
   website: "https://example.com",
@@ -52,15 +52,15 @@ async function readPdfText(blob: Blob) {
 
 describe("buildProfilePortfolioPdf", () => {
   it("exports employee and company information as readable CV text", async () => {
-    const pdf = await buildProfilePortfolioPdf(profile, "ahmed@example.com", company);
+    const pdf = await buildProfilePortfolioPdf(profile, "alex@example.com", company);
     const text = await readPdfText(pdf);
 
-    expect(text).toContain("Ahmed Swati");
-    expect(text).toContain("ahmed@example.com");
+    expect(text).toContain("Alex Morgan");
+    expect(text).toContain("alex@example.com");
     expect(text).toContain("PROFESSIONAL EXPERIENCE");
     expect(text).toContain("EDUCATION");
     expect(text).toContain("CERTIFICATIONS");
-    expect(text).toContain("MAS Tech L.L.C.");
+    expect(text).toContain("Example Company LLC");
     expect(text).toContain("Tax Registration Number");
     const mediaBox = text.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);
     expect(Number(mediaBox?.[1])).toBeCloseTo(595.28, 2);
@@ -73,10 +73,10 @@ describe("buildProfilePortfolioPdf", () => {
       ...profile,
       experience: Array.from(
         { length: 100 },
-        (_, index) => `Software Manager ${index + 1} | MAS Tech | 2021-Present`,
+        (_, index) => `Software Manager ${index + 1} | Example Company | 2021-Present`,
       ).join("\n"),
     };
-    const pdf = await buildProfilePortfolioPdf(longProfile, "ahmed@example.com", company);
+    const pdf = await buildProfilePortfolioPdf(longProfile, "alex@example.com", company);
     const text = await readPdfText(pdf);
 
     expect(text).toMatch(/Page 1 of [2-9]/);

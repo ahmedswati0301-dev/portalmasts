@@ -171,7 +171,9 @@ function AuthLoading({ message = "Verifying your account…" }: { message?: stri
         <div className="auth-loading__progress" aria-hidden="true">
           <span />
         </div>
-        <p className="auth-loading__brand">MAS TECH L.L.C. <span>·</span> DOCUMENT STUDIO</p>
+        <p className="auth-loading__brand">
+          MAS TECH L.L.C. <span>·</span> DOCUMENT STUDIO
+        </p>
       </div>
     </main>
   );
