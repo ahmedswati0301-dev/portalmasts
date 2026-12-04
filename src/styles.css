@@ -171,6 +171,48 @@
   color: var(--foreground);
 }
 
+.login-bubble-field {
+  perspective: 900px;
+}
+
+.login-bubble {
+  position: absolute;
+  border: 1px solid rgba(255, 242, 194, 0.7);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 30% 26%,
+    rgba(255, 255, 224, 0.95) 0%,
+    rgba(255, 210, 115, 0.75) 18%,
+    rgba(255, 165, 31, 0.3) 58%,
+    rgba(255, 165, 31, 0.08) 100%
+  );
+  box-shadow:
+    inset -3px -4px 7px rgba(130, 70, 4, 0.2),
+    0 0 16px rgba(255, 165, 31, 0.32);
+  animation: login-bubble-float 9s ease-in-out infinite;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+@keyframes login-bubble-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) scale(0.84);
+    opacity: 0.32;
+  }
+
+  50% {
+    transform: translate3d(10px, -22px, 28px) rotateX(22deg) rotateY(-22deg) scale(1.08);
+    opacity: 0.86;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-bubble {
+    animation: none;
+  }
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

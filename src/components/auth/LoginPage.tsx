@@ -20,6 +20,25 @@ import {
   updatePassword,
 } from "@/services/auth";
 
+const LOGIN_BUBBLES = [
+  { left: "7%", top: "19%", size: 9, delay: "-1s", duration: "8s" },
+  { left: "23%", top: "31%", size: 14, delay: "-5s", duration: "11s" },
+  { left: "43%", top: "17%", size: 7, delay: "-3s", duration: "7s" },
+  { left: "72%", top: "20%", size: 16, delay: "-7s", duration: "10s" },
+  { left: "89%", top: "30%", size: 10, delay: "-2s", duration: "9s" },
+  { left: "9%", top: "43%", size: 13, delay: "-6s", duration: "12s" },
+  { left: "28%", top: "48%", size: 8, delay: "-4s", duration: "8s" },
+  { left: "56%", top: "39%", size: 11, delay: "-8s", duration: "11s" },
+  { left: "81%", top: "47%", size: 7, delay: "-2s", duration: "7s" },
+  { left: "95%", top: "56%", size: 14, delay: "-5s", duration: "10s" },
+  { left: "14%", top: "65%", size: 8, delay: "-7s", duration: "9s" },
+  { left: "37%", top: "73%", size: 12, delay: "-3s", duration: "12s" },
+  { left: "68%", top: "67%", size: 9, delay: "-6s", duration: "8s" },
+  { left: "87%", top: "78%", size: 15, delay: "-1s", duration: "11s" },
+  { left: "4%", top: "84%", size: 10, delay: "-8s", duration: "10s" },
+  { left: "51%", top: "88%", size: 7, delay: "-4s", duration: "7s" },
+] as const;
+
 function DocumentIllustration() {
   return (
     <div className="relative mx-auto mt-6 w-full max-w-[450px]">
@@ -199,22 +218,34 @@ export function LoginPage() {
         <div className="pointer-events-none absolute -right-24 -top-20 size-[330px] rounded-full border border-white/[0.06]" />
         <div className="pointer-events-none absolute -bottom-44 -left-32 size-[520px] rounded-full border border-[#FFA51F]/10" />
         <div className="pointer-events-none absolute bottom-28 right-0 h-px w-32 bg-gradient-to-r from-transparent via-[#FFA51F]/65 to-transparent" />
+        <div
+          aria-hidden="true"
+          className="login-bubble-field pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          {LOGIN_BUBBLES.map((bubble) => (
+            <span
+              key={bubble.left}
+              className="login-bubble"
+              style={{
+                left: bubble.left,
+                top: bubble.top,
+                width: bubble.size,
+                height: bubble.size,
+                animationDelay: bubble.delay,
+                animationDuration: bubble.duration,
+              }}
+            />
+          ))}
+        </div>
 
         <header className="relative z-10 flex justify-center">
           <BrandLogo />
         </header>
 
         <div className="relative z-10 mx-auto w-full max-w-[570px] py-7 text-center xl:py-9">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">
-            <span className="size-1.5 rounded-full bg-[#FFA51F]" />
-            Your business workspace
-          </div>
           <h1 className="font-display text-3xl font-semibold uppercase leading-[1.12] tracking-[0.035em] xl:text-4xl">
             Admin Portal
           </h1>
-          <p className="mt-4 text-sm font-medium tracking-[0.04em] text-white/80 xl:text-base">
-            Business Document Management System
-          </p>
           <p className="mx-auto mt-3 max-w-[440px] text-sm leading-6 text-white/60 xl:text-[15px]">
             Manage quotations, delivery notes and tax invoices in one place.
           </p>
