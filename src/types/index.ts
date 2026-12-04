@@ -86,6 +86,17 @@ export interface TeamMember {
   role: "Admin" | "Editor" | "Viewer";
 }
 
+export interface SupplierRecord {
+  id: string;
+  name: string;
+  contactName: string;
+  phone: string;
+  email: string;
+  address: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ActivityEntry {
   id: string;
   at: string;

@@ -41,7 +41,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { useAppPreferences, useSaveAppPreferences, useSettings } from "@/hooks/use-data";
+import { useAppPreferences, useSaveAppPreferences } from "@/hooks/use-data";
 import { SupabaseAuthPanel } from "./SupabaseAuthPanel";
 import { signOut } from "@/services/auth";
 import { GlobalSearch } from "./GlobalSearch";
@@ -93,30 +93,21 @@ const TAGLINE = "Quotations · Delivery Notes · Tax Invoices";
 
 function AppSidebar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const settings = useSettings();
   return (
-    <Sidebar collapsible="offcanvas">
-      <SidebarHeader className="border-b border-sidebar-border p-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-[104px] shrink-0 items-center justify-center overflow-hidden rounded-sm bg-card px-1.5">
-            {settings.data?.logo ? (
-              <img src={settings.data.logo} alt="" className="max-h-9 w-auto object-contain" />
-            ) : (
-              <span className="font-display text-sm font-semibold text-navy">DS</span>
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-display text-[15px] font-semibold uppercase leading-5">
-              Document Studio
-            </p>
-            <p className="truncate text-xs text-sidebar-foreground/70">{TAGLINE}</p>
-          </div>
+    <Sidebar collapsible="offcanvas" className="border-r border-sidebar-border/80">
+      <SidebarHeader className="border-b border-sidebar-border/80 px-3 py-4">
+        <div className="flex items-center justify-center">
+          <img
+            src="/brand/mas-tech-sidebar.png"
+            alt="MAS Tech L.L.C. company logo"
+            className="h-32 w-full object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.35)]"
+          />
         </div>
       </SidebarHeader>
       <SidebarContent className="py-2">
         {NAV.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel className="text-sidebar-foreground/60">
+          <SidebarGroup key={group.label} className="px-2">
+            <SidebarGroupLabel className="px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/55">
               {group.label}
             </SidebarGroupLabel>
             <SidebarGroupContent>
@@ -126,7 +117,7 @@ function AppSidebar() {
                     <SidebarMenuButton
                       asChild
                       isActive={pathname === item.to}
-                      className="h-9 text-[15px] data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:hover:bg-primary"
+                      className="h-10 rounded-xl px-3 text-sm font-medium transition-colors data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-sm data-[active=true]:hover:bg-primary"
                     >
                       <Link to={item.to}>
                         <item.icon />
@@ -219,7 +210,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen w-full">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-[68px] shrink-0 items-center gap-4 border-b-4 border-primary bg-navy px-4 text-navy-foreground sm:px-6">
+          <header className="flex h-16 shrink-0 items-center gap-4 border-b-2 border-primary bg-navy px-4 text-navy-foreground shadow-sm sm:px-6">
             <div className="flex min-w-0 flex-1 items-center gap-4">
               <SidebarTrigger className="text-navy-foreground hover:bg-sidebar-accent hover:text-navy-foreground" />
               <div className="min-w-0">

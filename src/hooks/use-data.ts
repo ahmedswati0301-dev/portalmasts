@@ -15,6 +15,7 @@ import type {
   DocumentDraft,
   DocumentRecord,
   ProfitLossRecordDraft,
+  SupplierRecord,
   TeamMember,
 } from "@/types";
 
@@ -26,6 +27,7 @@ const keys = {
   settings: ["settings"] as const,
   documents: ["documents"] as const,
   financials: ["financials"] as const,
+  suppliers: ["suppliers"] as const,
   team: ["team"] as const,
   activity: ["activity"] as const,
   preferences: ["preferences"] as const,
@@ -68,6 +70,9 @@ export const useLegacyTaxInvoices = () =>
   });
 
 export const useTeam = () => useQuery({ queryKey: keys.team, queryFn: () => storage.team.list() });
+
+export const useSuppliers = () =>
+  useQuery({ queryKey: keys.suppliers, queryFn: () => storage.suppliers.list() });
 
 export const useActivity = () =>
   useQuery({
@@ -244,5 +249,21 @@ export function useRemoveTeamMember() {
   return useMutation({
     mutationFn: (id: string) => storage.team.remove(id),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.team }),
+  });
+}
+
+export function useSaveSupplier() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (supplier: SupplierRecord) => storage.suppliers.upsert(supplier),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.suppliers }),
+  });
+}
+
+export function useRemoveSupplier() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => storage.suppliers.remove(id),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.suppliers }),
   });
 }

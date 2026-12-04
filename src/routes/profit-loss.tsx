@@ -339,7 +339,13 @@ function ProfitLossPage() {
                     radius={[5, 5, 0, 0]}
                     maxBarSize={22}
                   />
-                  <Bar yAxisId="left" dataKey="Profit / loss" radius={[5, 5, 0, 0]} maxBarSize={22}>
+                  <Bar
+                    yAxisId="left"
+                    dataKey="Profit / loss"
+                    fill="var(--success)"
+                    radius={[5, 5, 0, 0]}
+                    maxBarSize={22}
+                  >
                     {history.map((item) => (
                       <Cell
                         key={item.fullMonth}

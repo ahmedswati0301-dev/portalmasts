@@ -156,7 +156,15 @@ function ExportCenterPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Reporting period"
-          value={mode === "all" ? "All time" : mode === "month" ? month : mode === "year" ? year : "Custom"}
+          value={
+            mode === "all"
+              ? "All time"
+              : mode === "month"
+                ? month
+                : mode === "year"
+                  ? year
+                  : "Custom"
+          }
         />
         <StatCard label="Saved documents" value={String(visibleDocuments.length)} />
         <StatCard label="Finalized invoices" value={String(filteredInvoices.length)} />
@@ -167,7 +175,9 @@ function ExportCenterPage() {
         <div className="mb-4 flex items-start gap-3 rounded-md border border-border bg-muted/40 px-4 py-3">
           <CalendarRange className="mt-0.5 size-5 shrink-0 text-primary" />
           <div>
-            <p className="text-sm font-semibold text-foreground">Choose the records included in every report</p>
+            <p className="text-sm font-semibold text-foreground">
+              Choose the records included in every report
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">
               This date scope applies to financial exports and the selected-document register.
             </p>
@@ -273,7 +283,9 @@ function ExportCenterPage() {
               <div className="flex size-9 items-center justify-center rounded-md bg-primary/15 text-primary">
                 <FileSpreadsheet className="size-5" />
               </div>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Excel workbook</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Excel workbook
+              </span>
             </div>
             <h3 className="font-semibold">Complete financial reports</h3>
             <p className="mt-1 min-h-10 text-xs leading-relaxed text-muted-foreground">
@@ -297,7 +309,9 @@ function ExportCenterPage() {
               <div className="flex size-9 items-center justify-center rounded-md bg-navy/10 text-navy">
                 <Landmark className="size-5" />
               </div>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tax register</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Tax register
+              </span>
             </div>
             <h3 className="font-semibold">Finalized tax invoices</h3>
             <p className="mt-1 min-h-10 text-xs leading-relaxed text-muted-foreground">
@@ -322,7 +336,9 @@ function ExportCenterPage() {
               <div className="flex size-9 items-center justify-center rounded-md bg-success/10 text-success">
                 <Users className="size-5" />
               </div>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Sales analysis</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Sales analysis
+              </span>
             </div>
             <h3 className="font-semibold">Customer sales</h3>
             <p className="mt-1 min-h-10 text-xs leading-relaxed text-muted-foreground">
@@ -348,7 +364,9 @@ function ExportCenterPage() {
               <div className="flex size-9 items-center justify-center rounded-md bg-primary/15 text-primary">
                 <ReceiptText className="size-5" />
               </div>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tax summary</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Tax summary
+              </span>
             </div>
             <h3 className="font-semibold">VAT report</h3>
             <p className="mt-1 min-h-10 text-xs leading-relaxed text-muted-foreground">
@@ -374,7 +392,9 @@ function ExportCenterPage() {
               <div className="flex size-9 items-center justify-center rounded-md bg-success/10 text-success">
                 <TrendingUp className="size-5" />
               </div>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Management report</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Management report
+              </span>
             </div>
             <h3 className="font-semibold">Profit &amp; Loss</h3>
             <p className="mt-1 min-h-10 text-xs leading-relaxed text-muted-foreground">
@@ -404,7 +424,9 @@ function ExportCenterPage() {
               <div className="flex size-9 items-center justify-center rounded-md bg-navy/10 text-navy">
                 <FileText className="size-5" />
               </div>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">PDF document</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                PDF document
+              </span>
             </div>
             <h3 className="font-semibold">Financial summary</h3>
             <p className="mt-1 min-h-10 text-xs leading-relaxed text-muted-foreground">
