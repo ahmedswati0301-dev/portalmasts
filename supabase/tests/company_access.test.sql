@@ -7,12 +7,12 @@ DECLARE
   v_function_count integer;
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM public.profiles
-    WHERE id = 'ec016062-28da-42f3-9bd5-f89d2772af5c'
+    SELECT 1 FROM public.document_studio_profiles
+    WHERE id = '4f7fd646-dfb5-448a-8884-2ff73ea22c77'
       AND approval_status = 'approved'
   ) OR NOT EXISTS (
     SELECT 1 FROM public.company_members
-    WHERE user_id = 'ec016062-28da-42f3-9bd5-f89d2772af5c'
+    WHERE user_id = '4f7fd646-dfb5-448a-8884-2ff73ea22c77'
       AND role = 'admin'
   ) THEN
     RAISE EXCEPTION 'The designated existing Auth user is not the approved company admin.';
@@ -24,7 +24,7 @@ BEGIN
   WHERE n.nspname = 'public'
     AND p.prosecdef
     AND p.proname IN (
-      'handle_auth_signup', 'my_company_id', 'is_company_admin',
+      'document_studio_handle_auth_signup', 'my_company_id', 'is_company_admin',
       'are_company_members', 'get_my_access', 'get_company_users',
       'admin_manage_user'
     )
@@ -56,9 +56,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Profit & Loss RLS must remain enabled.';
   END IF;
+  IF NOT (
+    SELECT relrowsecurity FROM pg_catalog.pg_class
+    WHERE oid = 'public.doc_sequences'::pg_catalog.regclass
+  ) OR NOT (
+    SELECT relrowsecurity FROM pg_catalog.pg_class
+    WHERE oid = 'public.serial_registry'::pg_catalog.regclass
+  ) THEN
+    RAISE EXCEPTION 'Invoice sequence RLS must remain enabled.';
+  END IF;
 
   IF NOT pg_catalog.has_table_privilege('authenticated', 'public.invoices', 'SELECT')
-     OR NOT pg_catalog.has_table_privilege('authenticated', 'public.invoices', 'DELETE')
+     OR pg_catalog.has_table_privilege('authenticated', 'public.invoices', 'DELETE')
      OR pg_catalog.has_table_privilege('authenticated', 'public.invoices', 'INSERT')
      OR pg_catalog.has_table_privilege('authenticated', 'public.invoices', 'UPDATE')
      OR NOT pg_catalog.has_table_privilege('authenticated', 'public.invoice_items', 'SELECT')
@@ -92,8 +101,20 @@ BEGIN
      OR NOT pg_catalog.has_function_privilege(
        'authenticated', 'public.save_invoice(jsonb,jsonb)', 'EXECUTE'
      )
+     OR NOT pg_catalog.has_function_privilege(
+       'authenticated', 'public.delete_invoice(uuid)', 'EXECUTE'
+     )
+     OR NOT pg_catalog.has_function_privilege(
+       'authenticated', 'public.peek_next_serial(text,integer)', 'EXECUTE'
+     )
      OR pg_catalog.has_function_privilege(
        'anon', 'public.save_invoice(jsonb,jsonb)', 'EXECUTE'
+     )
+     OR pg_catalog.has_function_privilege(
+       'anon', 'public.delete_invoice(uuid)', 'EXECUTE'
+     )
+     OR pg_catalog.has_function_privilege(
+       'anon', 'public.peek_next_serial(text,integer)', 'EXECUTE'
      )
      OR NOT pg_catalog.has_function_privilege(
        'authenticated', 'public.save_profit_loss_record(jsonb,jsonb)', 'EXECUTE'
@@ -153,7 +174,7 @@ BEGIN
   v_denied := false;
   BEGIN
     PERFORM public.admin_manage_user(
-      'ec016062-28da-42f3-9bd5-f89d2772af5c', 'approve', NULL
+      '4f7fd646-dfb5-448a-8884-2ff73ea22c77', 'approve', NULL
     );
   EXCEPTION WHEN insufficient_privilege THEN
     v_denied := true;
@@ -187,7 +208,7 @@ VALUES
 DO $subsequent_signup_assertions$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM public.profiles
+    SELECT 1 FROM public.document_studio_profiles
     WHERE id = '00000000-0000-4000-8000-000000000203'
       AND approval_status = 'pending'
   ) OR NOT EXISTS (
@@ -198,7 +219,7 @@ BEGIN
     RAISE EXCEPTION 'A subsequent email signup was not made a pending member.';
   END IF;
   IF NOT EXISTS (
-    SELECT 1 FROM public.profiles
+    SELECT 1 FROM public.document_studio_profiles
     WHERE id = '00000000-0000-4000-8000-000000000204'
       AND approval_status = 'pending'
   ) OR NOT EXISTS (
@@ -226,7 +247,7 @@ VALUES (
 DO $empty_membership_no_auto_admin_assertion$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM public.profiles
+    SELECT 1 FROM public.document_studio_profiles
     WHERE id = '00000000-0000-4000-8000-000000000205'
       AND approval_status = 'pending'
   ) OR NOT EXISTS (
@@ -250,7 +271,7 @@ INSERT INTO public.invoices (
   customer_trn, subtotal, vat_rate, vat_amount, grand_total, total_profit, status
 )
 VALUES (
-  'ec016062-28da-42f3-9bd5-f89d2772af5c',
+  '4f7fd646-dfb5-448a-8884-2ff73ea22c77',
   'AUTHZ-TEST-COMPANY-SHARED',
   CURRENT_DATE,
   'Access policy test',
@@ -282,13 +303,17 @@ DECLARE
   v_member_item_count integer;
   v_admin_company_id uuid;
   v_rpc_invoice_id uuid;
+  v_rpc_record_id uuid;
+  v_rpc_item_id uuid;
+  v_second_rpc_invoice_id uuid;
+  v_third_rpc_invoice_id uuid;
   v_manual_record_id uuid;
   v_linked_record_id uuid;
   v_invoice_id uuid;
   v_denied_duplicate boolean;
 BEGIN
   PERFORM pg_catalog.set_config(
-    'request.jwt.claim.sub', 'ec016062-28da-42f3-9bd5-f89d2772af5c', true
+    'request.jwt.claim.sub', '4f7fd646-dfb5-448a-8884-2ff73ea22c77', true
   );
   SELECT * INTO v_access FROM public.get_my_access();
   IF NOT FOUND
@@ -301,7 +326,7 @@ BEGIN
 
   v_rpc_invoice_id := public.save_invoice(
     pg_catalog.jsonb_build_object(
-      'invoice_number', 'AUTHZ-TEST-SAVE-RPC',
+      'invoice_number', 'AUTHZ-TEST-SAVE-RPC-001',
       'invoice_date', CURRENT_DATE,
       'customer_name', 'RPC access test',
       'customer_address', 'Disposable fixture',
@@ -327,7 +352,7 @@ BEGIN
   PERFORM public.save_invoice(
     pg_catalog.jsonb_build_object(
       'id', v_rpc_invoice_id,
-      'invoice_number', 'AUTHZ-TEST-SAVE-RPC',
+      'invoice_number', 'AUTHZ-TEST-SAVE-RPC-001',
       'invoice_date', CURRENT_DATE,
       'customer_name', 'RPC access test updated',
       'customer_address', 'Disposable fixture',
@@ -358,9 +383,115 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Authenticated invoice create/update via the secured RPC failed.';
   END IF;
-  DELETE FROM public.invoices WHERE id = v_rpc_invoice_id;
-  IF EXISTS (SELECT 1 FROM public.invoices WHERE id = v_rpc_invoice_id) THEN
-    RAISE EXCEPTION 'An approved member could not delete a company invoice.';
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.profit_loss_records AS r
+    JOIN public.profit_loss_cost_items AS c ON c.record_id = r.id
+    WHERE r.linked_invoice_id = v_rpc_invoice_id
+      AND r.invoice_amount = 30
+      AND c.source_invoice_item_id = (
+        SELECT id FROM public.invoice_items
+        WHERE invoice_id = v_rpc_invoice_id
+      )
+  ) THEN
+    RAISE EXCEPTION 'Invoice save did not synchronize its Profit & Loss record and item cost.';
+  END IF;
+  SELECT r.id INTO v_rpc_record_id
+  FROM public.profit_loss_records AS r
+  WHERE r.linked_invoice_id = v_rpc_invoice_id;
+  SELECT i.id INTO v_rpc_item_id
+  FROM public.invoice_items AS i
+  WHERE i.invoice_id = v_rpc_invoice_id;
+  PERFORM public.save_profit_loss_record(
+    pg_catalog.jsonb_build_object(
+      'id', v_rpc_record_id,
+      'customer_name', 'RPC access test updated',
+      'customer_trn', '',
+      'invoice_number', 'AUTHZ-TEST-SAVE-RPC-001',
+      'po_number', '',
+      'invoice_date', CURRENT_DATE,
+      'invoice_amount', 30,
+      'linked_invoice_id', v_rpc_invoice_id
+    ),
+    pg_catalog.jsonb_build_array(
+      pg_catalog.jsonb_build_object(
+        'label', 'Invoice item: Updated RPC item fixture',
+        'amount', 0,
+        'source_invoice_item_id', v_rpc_item_id
+      ),
+      pg_catalog.jsonb_build_object('label', 'Freight', 'amount', 2)
+    )
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profit_loss_cost_items
+    WHERE record_id = v_rpc_record_id
+      AND source_invoice_item_id = v_rpc_item_id
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.profit_loss_cost_items
+    WHERE record_id = v_rpc_record_id
+      AND source_invoice_item_id IS NULL
+      AND label = 'Freight'
+      AND amount = 2
+  ) THEN
+    RAISE EXCEPTION 'Editing Profit & Loss removed an invoice-synchronized cost or manual cost.';
+  END IF;
+
+  v_second_rpc_invoice_id := public.save_invoice(
+    pg_catalog.jsonb_build_object(
+      'invoice_number', 'AUTHZ-TEST-SAVE-RPC-001',
+      'invoice_date', CURRENT_DATE,
+      'customer_name', 'Second RPC access test',
+      'customer_address', 'Disposable fixture',
+      'status', 'finalized'
+    ),
+    pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+      'description', 'Second RPC item fixture',
+      'quantity', 1,
+      'uom', 'ea',
+      'unit_price', 10,
+      'unit_cost', 0
+    ))
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.invoices
+    WHERE id = v_second_rpc_invoice_id
+      AND invoice_number = 'AUTHZ-TEST-SAVE-RPC-002'
+  ) THEN
+    RAISE EXCEPTION 'The invoice sequence did not advance atomically.';
+  END IF;
+  PERFORM public.delete_invoice(v_second_rpc_invoice_id);
+
+  v_third_rpc_invoice_id := public.save_invoice(
+    pg_catalog.jsonb_build_object(
+      'invoice_number', 'AUTHZ-TEST-SAVE-RPC-001',
+      'invoice_date', CURRENT_DATE,
+      'customer_name', 'Third RPC access test',
+      'customer_address', 'Disposable fixture',
+      'status', 'finalized'
+    ),
+    pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+      'description', 'Third RPC item fixture',
+      'quantity', 1,
+      'uom', 'ea',
+      'unit_price', 10,
+      'unit_cost', 0
+    ))
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.invoices
+    WHERE id = v_third_rpc_invoice_id
+      AND invoice_number = 'AUTHZ-TEST-SAVE-RPC-003'
+  ) THEN
+    RAISE EXCEPTION 'A soft-deleted invoice number was reused.';
+  END IF;
+  PERFORM public.delete_invoice(v_third_rpc_invoice_id);
+
+  PERFORM public.delete_invoice(v_rpc_invoice_id);
+  IF NOT EXISTS (
+    SELECT 1 FROM public.invoices
+    WHERE id = v_rpc_invoice_id AND deleted_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'An approved member could not soft-delete a company invoice.';
   END IF;
 
   SELECT id INTO v_invoice_id
@@ -464,7 +595,7 @@ BEGIN
 
   v_denied := false;
   BEGIN
-    UPDATE public.profiles
+    UPDATE public.document_studio_profiles
     SET approval_status = 'approved'
     WHERE id = '00000000-0000-4000-8000-000000000203';
   EXCEPTION WHEN insufficient_privilege THEN
@@ -487,7 +618,7 @@ BEGIN
   END IF;
 
   PERFORM pg_catalog.set_config(
-    'request.jwt.claim.sub', 'ec016062-28da-42f3-9bd5-f89d2772af5c', true
+    'request.jwt.claim.sub', '4f7fd646-dfb5-448a-8884-2ff73ea22c77', true
   );
   PERFORM public.admin_manage_user(
     '00000000-0000-4000-8000-000000000202', 'approve', NULL
@@ -496,7 +627,7 @@ BEGIN
   v_denied := false;
   BEGIN
     PERFORM public.admin_manage_user(
-      'ec016062-28da-42f3-9bd5-f89d2772af5c', 'set_role', 'admin'
+      '4f7fd646-dfb5-448a-8884-2ff73ea22c77', 'set_role', 'admin'
     );
   EXCEPTION WHEN insufficient_privilege THEN
     v_denied := true;
@@ -575,7 +706,7 @@ BEGIN
   END IF;
 
   PERFORM pg_catalog.set_config(
-    'request.jwt.claim.sub', 'ec016062-28da-42f3-9bd5-f89d2772af5c', true
+    'request.jwt.claim.sub', '4f7fd646-dfb5-448a-8884-2ff73ea22c77', true
   );
   IF NOT EXISTS (
     SELECT 1 FROM public.get_company_users()

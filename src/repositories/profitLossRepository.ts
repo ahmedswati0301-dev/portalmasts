@@ -51,6 +51,7 @@ function mapCostItem(row: ProfitLossCostRow): ProfitLossCostItem {
     label: row.label,
     amount: Number(row.amount),
     lineNumber: row.line_number,
+    sourceInvoiceItemId: row.source_invoice_item_id,
   };
 }
 
@@ -156,6 +157,7 @@ export async function saveProfitLossRow(draft: ProfitLossRecordDraft): Promise<s
   const costItems: Json = draft.costItems.map((item, index) => ({
     label: item.label.trim() || `Cost ${index + 1}`,
     amount: item.amount,
+    source_invoice_item_id: item.sourceInvoiceItemId ?? null,
   }));
   const { data, error } = await getSupabaseClient().rpc("save_profit_loss_record", {
     p_record: record,

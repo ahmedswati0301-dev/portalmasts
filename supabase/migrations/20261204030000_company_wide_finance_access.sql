@@ -17,7 +17,7 @@ BEGIN
   END IF;
 
   IF pg_catalog.to_regclass('public.companies') IS NULL
-     OR pg_catalog.to_regclass('public.profiles') IS NULL
+     OR pg_catalog.to_regclass('public.document_studio_profiles') IS NULL
      OR pg_catalog.to_regclass('public.company_members') IS NULL
      OR pg_catalog.to_regclass('public.invoices') IS NULL
      OR pg_catalog.to_regclass('public.invoice_items') IS NULL

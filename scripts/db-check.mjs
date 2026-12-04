@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 
-const expectedProjectHost = "vnetjcbnapccflrhgypr.supabase.co";
+const expectedProjectHost = "cvvfzgzuxyhbskdwemln.supabase.co";
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const requiredVariables = ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"];
 
@@ -244,7 +244,7 @@ async function main() {
     `[INFO] Invoice database operations: ${invoiceOperationsOptInRequested ? "enabled by environment opt-in" : "disabled by environment opt-in"}.`,
   );
   console.log(
-    "[NOT RUN] Database query: deploy and verify the company invoice migration before enabling authenticated CRUD.",
+    "[NOT RUN] Database query: this preflight checks API health only; it does not verify the invoice schema or RLS.",
   );
   void client;
 }

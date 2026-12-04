@@ -145,6 +145,7 @@ export interface ProfitLossCostItem {
   label: string;
   amount: number;
   lineNumber: number;
+  sourceInvoiceItemId?: string | null;
 }
 
 export interface ProfitLossRecord {
@@ -186,7 +187,11 @@ export interface ProfitLossRecordDraft {
   invoiceDate: string;
   invoiceAmount: number;
   linkedInvoiceId: string | null;
-  costItems: Array<{ label: string; amount: number }>;
+  costItems: Array<{
+    label: string;
+    amount: number;
+    sourceInvoiceItemId?: string | null;
+  }>;
 }
 
 export const DOC_LABELS: Record<DocType, string> = {

@@ -2,7 +2,6 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 
 type AppSupabaseClient = ReturnType<typeof createClient<Database, "public">>;
-const SUPABASE_PROJECT_HOST = "vnetjcbnapccflrhgypr.supabase.co";
 const PLACEHOLDER_PUBLIC_KEY_PATTERN = /^(your-|replace-me|<)/i;
 let client: AppSupabaseClient | undefined;
 
@@ -78,11 +77,6 @@ function getSupabaseConfig() {
   const isLocalhost = ["localhost", "127.0.0.1", "[::1]"].includes(parsedUrl.hostname);
   if (parsedUrl.protocol !== "https:" && !(parsedUrl.protocol === "http:" && isLocalhost)) {
     throw new Error("VITE_SUPABASE_URL must use HTTPS (HTTP is allowed for localhost only).");
-  }
-  if (!isLocalhost && parsedUrl.hostname !== SUPABASE_PROJECT_HOST) {
-    throw new Error(
-      `VITE_SUPABASE_URL must target the approved standalone Supabase project (${SUPABASE_PROJECT_HOST}).`,
-    );
   }
   if (
     parsedUrl.username ||

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { checkSupabaseApiHealth } from "./db-check.mjs";
 
-const projectUrl = "https://vnetjcbnapccflrhgypr.supabase.co";
+const projectUrl = "https://cvvfzgzuxyhbskdwemln.supabase.co";
 const publishableKey = "sb_publishable_test-key";
 
 describe("checkSupabaseApiHealth", () => {

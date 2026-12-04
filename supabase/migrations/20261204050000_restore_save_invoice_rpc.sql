@@ -298,7 +298,7 @@ BEGIN
        ) IS DISTINCT FROM ARRAY['p_invoice', 'p_items']::text[]
      ) THEN
     RAISE EXCEPTION
-      'An existing public.save_invoice(jsonb,jsonb) has incompatible return type or parameter names; inspect it before replacement.';
+      'Existing public.save_invoice(jsonb,jsonb) has an incompatible return type or parameter names; it was not dropped.';
   END IF;
 END;
 $preflight$;
@@ -315,6 +315,12 @@ DECLARE
   v_existing_company_id uuid;
   v_item jsonb;
   v_affected_rows integer;
+  v_quantity numeric;
+  v_price numeric;
+  v_subtotal numeric := 0;
+  v_vat_rate numeric;
+  v_vat_amount numeric;
+  v_grand_total numeric;
 BEGIN
   IF auth.uid() IS NULL OR v_company_id IS NULL THEN
     RAISE EXCEPTION 'An approved company membership is required to manage invoices.'
@@ -326,6 +332,43 @@ BEGIN
   IF p_items IS NULL OR pg_catalog.jsonb_typeof(p_items) <> 'array' THEN
     RAISE EXCEPTION 'p_items must be a JSON array.';
   END IF;
+  IF NULLIF(pg_catalog.btrim(p_invoice ->> 'paymentTerms'), '') IS NOT NULL THEN
+    RAISE EXCEPTION
+      'Cannot save paymentTerms: public.invoices has no payment_terms column.';
+  END IF;
+  IF COALESCE(NULLIF(p_invoice ->> 'discount', '')::numeric, 0) <> 0 THEN
+    RAISE EXCEPTION
+      'Cannot save a non-zero discount: public.invoices has no discount column and the application has no discount calculation rule.';
+  END IF;
+
+  v_vat_rate := COALESCE(NULLIF(p_invoice ->> 'vatRate', '')::numeric, 0);
+  IF v_vat_rate < 0 OR v_vat_rate > 100 THEN
+    RAISE EXCEPTION 'vatRate must be between 0 and 100.';
+  END IF;
+
+  FOR v_item IN SELECT pg_catalog.jsonb_array_elements(p_items)
+  LOOP
+    IF pg_catalog.jsonb_typeof(v_item) IS DISTINCT FROM 'object' THEN
+      RAISE EXCEPTION 'Each invoice item must be a JSON object.';
+    END IF;
+
+    v_quantity := COALESCE(
+      NULLIF(v_item ->> 'qty', '')::numeric,
+      NULLIF(v_item ->> 'quantity', '')::numeric
+    );
+    v_price := COALESCE(
+      NULLIF(v_item ->> 'price', '')::numeric,
+      NULLIF(v_item ->> 'unit_price', '')::numeric
+    );
+    IF v_quantity IS NULL OR v_price IS NULL THEN
+      RAISE EXCEPTION 'Each invoice item must include numeric qty and price.';
+    END IF;
+    v_subtotal := v_subtotal + pg_catalog.round(v_quantity * v_price, 2);
+  END LOOP;
+
+  v_subtotal := pg_catalog.round(v_subtotal, 2);
+  v_vat_amount := pg_catalog.round(v_subtotal * v_vat_rate / 100, 2);
+  v_grand_total := pg_catalog.round(v_subtotal + v_vat_amount, 2);
 
   v_invoice_id := NULLIF(p_invoice ->> 'id', '')::uuid;
   IF v_invoice_id IS NULL THEN
@@ -351,16 +394,16 @@ BEGIN
   VALUES (
     v_invoice_id,
     v_company_id,
-    (p_invoice ->> 'invoice_date')::date,
-    NULLIF(p_invoice ->> 'due_date', '')::date,
-    p_invoice ->> 'customer_name',
-    p_invoice ->> 'customer_address',
-    NULLIF(p_invoice ->> 'customer_trn', ''),
-    NULLIF(p_invoice ->> 'customer_contact', ''),
-    NULLIF(p_invoice ->> 'customer_email', ''),
-    NULLIF(p_invoice ->> 'po_reference', ''),
-    (p_invoice ->> 'vat_amount')::numeric,
-    (p_invoice ->> 'grand_total')::numeric,
+    COALESCE(p_invoice ->> 'date', p_invoice ->> 'invoice_date')::date,
+    NULLIF(COALESCE(p_invoice ->> 'dueDate', p_invoice ->> 'due_date'), '')::date,
+    COALESCE(p_invoice #>> '{customer,name}', p_invoice ->> 'customer_name'),
+    COALESCE(p_invoice #>> '{customer,address}', p_invoice ->> 'customer_address'),
+    NULLIF(COALESCE(p_invoice #>> '{customer,trn}', p_invoice ->> 'customer_trn'), ''),
+    NULLIF(COALESCE(p_invoice #>> '{customer,contact}', p_invoice ->> 'customer_contact'), ''),
+    NULLIF(COALESCE(p_invoice #>> '{customer,email}', p_invoice ->> 'customer_email'), ''),
+    NULLIF(COALESCE(p_invoice ->> 'reference', p_invoice ->> 'po_reference'), ''),
+    v_vat_amount,
+    v_grand_total,
     COALESCE((p_invoice ->> 'total_cost')::numeric, 0),
     (p_invoice ->> 'total_profit')::numeric,
     COALESCE(NULLIF(p_invoice ->> 'status', ''), 'finalized'),
@@ -407,12 +450,21 @@ BEGIN
     VALUES (
       COALESCE(NULLIF(v_item ->> 'id', '')::uuid, pg_catalog.gen_random_uuid()),
       v_invoice_id,
-      NULLIF(v_item ->> 'item_code', ''),
+      NULLIF(COALESCE(v_item ->> 'code', v_item ->> 'item_code'), ''),
       v_item ->> 'description',
-      (v_item ->> 'quantity')::numeric,
-      COALESCE(NULLIF(v_item ->> 'uom', ''), 'ea'),
-      (v_item ->> 'unit_price')::numeric,
-      NULLIF(v_item ->> 'unit_cost', '')::numeric
+      COALESCE(
+        NULLIF(v_item ->> 'qty', '')::numeric,
+        NULLIF(v_item ->> 'quantity', '')::numeric
+      ),
+      COALESCE(
+        NULLIF(COALESCE(v_item ->> 'unit', v_item ->> 'uom'), ''),
+        'ea'
+      ),
+      COALESCE(
+        NULLIF(v_item ->> 'price', '')::numeric,
+        NULLIF(v_item ->> 'unit_price', '')::numeric
+      ),
+      NULLIF(COALESCE(v_item ->> 'unitCost', v_item ->> 'unit_cost'), '')::numeric
     );
   END LOOP;
 

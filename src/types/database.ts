@@ -12,41 +12,59 @@ export interface Database {
       invoices: {
         Row: {
           id: string;
+          owner_id: string;
           company_id: string;
+          invoice_number: string;
           invoice_date: string;
           due_date: string | null;
           customer_name: string;
           customer_address: string;
           customer_trn: string | null;
           customer_contact: string | null;
+          customer_phone: string | null;
           customer_email: string | null;
           po_reference: string | null;
+          reference: string | null;
+          payment_terms: string | null;
+          currency: string;
+          subtotal: number;
+          vat_rate: number;
           vat_amount: number;
           grand_total: number;
           total_cost: number;
           total_profit: number;
           status: InvoiceStatus;
           notes: string | null;
+          deleted_at: string | null;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           id?: string;
+          owner_id: string;
           company_id?: string;
+          invoice_number: string;
           invoice_date: string;
           due_date?: string | null;
           customer_name: string;
           customer_address: string;
           customer_trn?: string | null;
           customer_contact?: string | null;
+          customer_phone?: string | null;
           customer_email?: string | null;
           po_reference?: string | null;
+          reference?: string | null;
+          payment_terms?: string | null;
+          currency?: string;
+          subtotal?: number;
+          vat_rate?: number;
           vat_amount: number;
           grand_total: number;
           total_cost?: number;
           total_profit: number;
           status?: InvoiceStatus;
           notes?: string | null;
+          deleted_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -71,6 +89,8 @@ export interface Database {
           uom: string;
           unit_price: number;
           unit_cost: number | null;
+          vat_rate: number;
+          line_total: number;
         };
         Insert: {
           id?: string;
@@ -81,6 +101,8 @@ export interface Database {
           uom: string;
           unit_price: number;
           unit_cost?: number | null;
+          vat_rate?: number;
+          line_total?: number;
         };
         Update: Partial<Database["public"]["Tables"]["invoice_items"]["Insert"]>;
         Relationships: [
@@ -155,6 +177,7 @@ export interface Database {
           label: string;
           amount: number;
           line_number: number;
+          source_invoice_item_id: string | null;
           created_at: string;
         };
         Insert: {
@@ -163,6 +186,7 @@ export interface Database {
           label: string;
           amount: number;
           line_number: number;
+          source_invoice_item_id?: string | null;
           created_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["profit_loss_cost_items"]["Insert"]>;
@@ -250,6 +274,14 @@ export interface Database {
       };
       save_invoice: {
         Args: { p_invoice: Json; p_items: Json };
+        Returns: string;
+      };
+      delete_invoice: {
+        Args: { p_invoice_id: string };
+        Returns: undefined;
+      };
+      peek_next_serial: {
+        Args: { p_prefix: string; p_padding_width?: number };
         Returns: string;
       };
       save_profit_loss_record: {

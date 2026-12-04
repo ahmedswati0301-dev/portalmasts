@@ -46,6 +46,7 @@ export async function listInvoiceRows(filters: InvoiceFilters = {}): Promise<Inv
     let query = getEnabledClient()
       .from("invoices")
       .select("*")
+      .is("deleted_at", null)
       .order("invoice_date", { ascending: false });
     if (filters.from) query = query.gte("invoice_date", filters.from);
     if (filters.to) query = query.lte("invoice_date", filters.to);
@@ -72,6 +73,7 @@ export async function getInvoiceRows(id: string): Promise<InvoiceRows | null> {
     .from("invoices")
     .select("*")
     .eq("id", id)
+    .is("deleted_at", null)
     .maybeSingle();
   if (error) throw error;
   if (!invoice) return null;
@@ -87,6 +89,6 @@ export async function saveInvoiceRows(args: SaveInvoiceArgs): Promise<string> {
 
 export async function deleteInvoiceRow(id: string): Promise<void> {
   await requireSignedIn();
-  const { error } = await getEnabledClient().from("invoices").delete().eq("id", id);
+  const { error } = await getEnabledClient().rpc("delete_invoice", { p_invoice_id: id });
   if (error) throw error;
 }

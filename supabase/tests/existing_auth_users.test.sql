@@ -14,12 +14,12 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.companies WHERE is_default
   ) OR NOT EXISTS (
-    SELECT 1 FROM public.profiles
-    WHERE id = 'ec016062-28da-42f3-9bd5-f89d2772af5c'
+    SELECT 1 FROM public.document_studio_profiles
+    WHERE id = '4f7fd646-dfb5-448a-8884-2ff73ea22c77'
       AND approval_status = 'approved'
   ) OR NOT EXISTS (
     SELECT 1 FROM public.company_members
-    WHERE user_id = 'ec016062-28da-42f3-9bd5-f89d2772af5c'
+    WHERE user_id = '4f7fd646-dfb5-448a-8884-2ff73ea22c77'
       AND role = 'admin'
   ) THEN
     RAISE EXCEPTION 'The explicitly designated Auth user did not become the approved company admin.';
@@ -28,9 +28,9 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM auth.users AS u
-    LEFT JOIN public.profiles AS p ON p.id = u.id
+    LEFT JOIN public.document_studio_profiles AS p ON p.id = u.id
     LEFT JOIN public.company_members AS m ON m.user_id = u.id
-    WHERE u.id <> 'ec016062-28da-42f3-9bd5-f89d2772af5c'
+    WHERE u.id <> '4f7fd646-dfb5-448a-8884-2ff73ea22c77'
       AND (
         p.id IS NULL
         OR p.approval_status <> 'pending'
@@ -44,7 +44,7 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM public.profiles
+    SELECT 1 FROM public.document_studio_profiles
     WHERE id = '00000000-0000-4000-8000-000000000202'
       AND approval_status = 'pending'
   ) OR NOT EXISTS (
@@ -83,7 +83,7 @@ $existing_user_bootstrap_assertions$;
 SET LOCAL ROLE authenticated;
 SELECT pg_catalog.set_config(
   'request.jwt.claim.sub',
-  'ec016062-28da-42f3-9bd5-f89d2772af5c',
+  '4f7fd646-dfb5-448a-8884-2ff73ea22c77',
   true
 );
 DO $existing_admin_rpc_assertion$

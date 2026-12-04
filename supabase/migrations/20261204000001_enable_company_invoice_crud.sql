@@ -7,10 +7,10 @@ BEGIN
       'Apply this migration as the Supabase postgres role so SECURITY DEFINER functions have the expected owner.';
   END IF;
   IF pg_catalog.to_regclass('public.companies') IS NULL
-     OR pg_catalog.to_regclass('public.profiles') IS NULL
+     OR pg_catalog.to_regclass('public.document_studio_profiles') IS NULL
      OR pg_catalog.to_regclass('public.company_members') IS NULL
-     OR pg_catalog.to_regfunction('public.my_company_id()') IS NULL
-     OR pg_catalog.to_regfunction('public.get_my_access()') IS NULL THEN
+     OR pg_catalog.to_regprocedure('public.my_company_id()') IS NULL
+     OR pg_catalog.to_regprocedure('public.get_my_access()') IS NULL THEN
     RAISE EXCEPTION 'Apply 20261204000000_company_auth_approval.sql first.';
   END IF;
 END;

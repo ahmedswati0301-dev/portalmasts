@@ -78,7 +78,11 @@ export const supabaseProfitLossStore: ProfitLossStore = {
       invoiceDate: record.invoiceDate,
       invoiceAmount: record.invoiceAmount,
       linkedInvoiceId: record.linkedInvoiceId,
-      costItems: record.costItems.map(({ label, amount }) => ({ label, amount })),
+      costItems: record.costItems.map(({ label, amount, sourceInvoiceItemId }) => ({
+        label,
+        amount,
+        ...(sourceInvoiceItemId !== undefined ? { sourceInvoiceItemId } : {}),
+      })),
     }),
   save: saveProfitLossRecord,
   remove: deleteProfitLossRecord,

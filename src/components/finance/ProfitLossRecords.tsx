@@ -32,7 +32,12 @@ import { calculateProfitLoss } from "@/services/profitLossRecords";
 import { formatLongDate, formatMoney, todayIso } from "@/services/calc";
 import type { ProfitLossInvoiceSource, ProfitLossRecord, ProfitLossRecordDraft } from "@/types";
 
-type CostDraft = { key: string; label: string; amount: string };
+type CostDraft = {
+  key: string;
+  label: string;
+  amount: string;
+  sourceInvoiceItemId?: string | null;
+};
 type EditorDraft = Omit<ProfitLossRecordDraft, "invoiceAmount" | "costItems"> & {
   invoiceAmount: string;
   costItems: CostDraft[];
@@ -71,12 +76,18 @@ function draftFromRecord(record: ProfitLossRecord): EditorDraft {
             key: item.id,
             label: item.label,
             amount: item.amount === 0 ? "" : String(item.amount),
+            ...(item.sourceInvoiceItemId !== undefined
+              ? { sourceInvoiceItemId: item.sourceInvoiceItemId }
+              : {}),
           }))
         : [
             ...record.costItems.map((item) => ({
               key: item.id,
               label: item.label,
               amount: item.amount === 0 ? "" : String(item.amount),
+              ...(item.sourceInvoiceItemId !== undefined
+                ? { sourceInvoiceItemId: item.sourceInvoiceItemId }
+                : {}),
             })),
             ...Array.from({ length: 3 - record.costItems.length }, (_, index) =>
               newCostDraft(record.costItems.length + index),
@@ -154,6 +165,9 @@ export function ProfitLossRecords() {
         costItems: draft.costItems.map((item) => ({
           label: item.label.trim(),
           amount: parseAmount(item.amount, item.label || "Cost"),
+          ...(item.sourceInvoiceItemId !== undefined
+            ? { sourceInvoiceItemId: item.sourceInvoiceItemId }
+            : {}),
         })),
       };
       save.mutate(record, {
@@ -477,6 +491,7 @@ export function ProfitLossRecords() {
                       <Input
                         id={`${item.key}-label`}
                         value={item.label}
+                        disabled={Boolean(item.sourceInvoiceItemId)}
                         onChange={(event) =>
                           setDraft((current) => ({
                             ...current,
@@ -494,6 +509,7 @@ export function ProfitLossRecords() {
                         min="0"
                         step="0.01"
                         value={item.amount}
+                        disabled={Boolean(item.sourceInvoiceItemId)}
                         onChange={(event) =>
                           setDraft((current) => ({
                             ...current,
@@ -512,7 +528,7 @@ export function ProfitLossRecords() {
                       variant="ghost"
                       className="mt-6"
                       aria-label={`Remove ${item.label || `Cost ${index + 1}`}`}
-                      disabled={draft.costItems.length <= 3}
+                      disabled={draft.costItems.length <= 3 || Boolean(item.sourceInvoiceItemId)}
                       onClick={() =>
                         setDraft((current) => ({
                           ...current,

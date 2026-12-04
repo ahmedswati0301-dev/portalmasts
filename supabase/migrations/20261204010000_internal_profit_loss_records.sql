@@ -9,7 +9,7 @@ BEGIN
   IF pg_catalog.to_regclass('public.invoices') IS NULL
      OR pg_catalog.to_regclass('public.companies') IS NULL
      OR pg_catalog.to_regclass('public.company_members') IS NULL
-     OR pg_catalog.to_regclass('public.profiles') IS NULL THEN
+     OR pg_catalog.to_regclass('public.document_studio_profiles') IS NULL THEN
     RAISE EXCEPTION
       'The standalone company authorization and invoice tables must exist before Profit & Loss records can be added.';
   END IF;

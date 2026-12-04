@@ -1,4 +1,4 @@
-import { documentTotals, lineAmount, round2 } from "@/services/calc";
+import { lineAmount, round2 } from "@/services/calc";
 import type { DocumentRecord, LineItem } from "@/types";
 import type { CollectionStore } from "@/services/storage/types";
 import {
@@ -24,30 +24,29 @@ export function mapInvoiceRow(row: InvoiceRow, items: InvoiceItemRow[]): Documen
     unitCost: item.unit_cost === null ? null : numberValue(item.unit_cost),
   }));
   const subtotal = round2(lineItems.reduce((sum, item) => sum + lineAmount(item), 0));
-  const vatAmount = numberValue(row.vat_amount);
 
   return {
     id: row.id,
     type: "tax_invoice",
-    number: "",
+    number: row.invoice_number,
     date: row.invoice_date,
     dueDate: row.due_date ?? "",
-    poNumber: row.po_reference ?? "",
-    reference: "",
-    paymentTerms: "",
+    poNumber: row.reference ?? "",
+    reference: row.po_reference ?? "",
+    paymentTerms: row.payment_terms ?? "",
     validity: "",
     customer: {
       name: row.customer_name,
       address: row.customer_address,
       attention: row.customer_contact ?? "",
       trn: row.customer_trn ?? "",
-      phone: "",
+      phone: row.customer_phone ?? "",
       email: row.customer_email ?? "",
     },
     deliveryLocation: "",
     items: lineItems,
-    vatPercent: subtotal === 0 ? 0 : round2((vatAmount / subtotal) * 100),
-    currency: "AED",
+    vatPercent: numberValue(row.vat_rate),
+    currency: row.currency,
     notes: row.notes ?? "",
     costBeforeVat: numberValue(row.total_cost),
     status: row.status,
@@ -56,33 +55,25 @@ export function mapInvoiceRow(row: InvoiceRow, items: InvoiceItemRow[]): Documen
   };
 }
 
-function totalCostFor(doc: DocumentRecord) {
-  if (doc.items.every((item) => item.unitCost !== null && item.unitCost !== undefined)) {
-    return round2(doc.items.reduce((sum, item) => sum + item.qty * (item.unitCost ?? 0), 0));
-  }
-  const knownItemCost = round2(
-    doc.items.reduce((sum, item) => sum + item.qty * (item.unitCost ?? 0), 0),
-  );
-  return doc.costBeforeVat > 0 ? doc.costBeforeVat : knownItemCost;
-}
-
 function invoicePayload(doc: DocumentRecord) {
-  const totals = documentTotals(doc);
-  const totalCost = totalCostFor(doc);
   return {
     id: doc.id,
-    invoice_date: doc.date,
-    due_date: doc.dueDate || null,
-    customer_name: doc.customer.name.trim(),
-    customer_address: doc.customer.address,
-    customer_trn: doc.customer.trn || null,
-    customer_contact: doc.customer.attention || null,
-    customer_email: doc.customer.email || null,
-    po_reference: doc.poNumber || null,
-    vat_amount: totals.vat,
-    grand_total: totals.total,
-    total_cost: totalCost,
-    total_profit: round2(totals.subtotal - totalCost),
+    invoice_number: doc.number,
+    date: doc.date,
+    dueDate: doc.dueDate || null,
+    reference: doc.reference || null,
+    poNumber: doc.poNumber || null,
+    paymentTerms: doc.paymentTerms || null,
+    vatRate: doc.vatPercent,
+    currency: doc.currency,
+    customer: {
+      name: doc.customer.name.trim(),
+      address: doc.customer.address,
+      trn: doc.customer.trn || null,
+      contact: doc.customer.attention || null,
+      phone: doc.customer.phone || null,
+      email: doc.customer.email || null,
+    },
     status: doc.status ?? "finalized",
     notes: doc.notes || null,
   };
@@ -110,12 +101,12 @@ export async function saveInvoice(doc: DocumentRecord): Promise<DocumentRecord> 
   if (!doc.number.trim()) throw new Error("Enter an invoice number before saving.");
   const items = doc.items.map((item: LineItem) => ({
     id: item.id || crypto.randomUUID(),
-    item_code: item.code || null,
+    code: item.code || null,
     description: item.description,
-    quantity: item.qty,
-    uom: item.uom,
-    unit_price: item.unitPrice,
-    unit_cost: item.unitCost ?? null,
+    qty: item.qty,
+    unit: item.uom,
+    price: item.unitPrice,
+    unitCost: item.unitCost ?? null,
   }));
   const id = await saveInvoiceRows({
     p_invoice: invoicePayload(doc),

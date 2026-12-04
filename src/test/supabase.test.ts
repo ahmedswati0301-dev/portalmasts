@@ -5,7 +5,7 @@ import {
   testSupabaseConnection,
 } from "@/lib/supabase";
 
-const projectUrl = "https://vnetjcbnapccflrhgypr.supabase.co";
+const projectUrl = "https://cvvfzgzuxyhbskdwemln.supabase.co";
 const publishableKey = "sb_publishable_test-key";
 
 function setSupabaseEnv(url?: string, key?: string) {
@@ -69,15 +69,19 @@ describe("testSupabaseConnection", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("refuses a Supabase URL outside the approved project before making a request", async () => {
-    setSupabaseEnv("https://old-project.supabase.co", publishableKey);
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(testSupabaseConnection()).rejects.toThrow(
-      "must target the approved standalone Supabase project",
+  it("uses the configured standalone Supabase project's URL", async () => {
+    const standaloneProjectUrl = "https://new-project.supabase.co";
+    setSupabaseEnv(standaloneProjectUrl, publishableKey);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: "ok" }), { status: 200 })),
     );
-    expect(fetchMock).not.toHaveBeenCalled();
+
+    await expect(testSupabaseConnection()).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledWith(
+      `${standaloneProjectUrl}/auth/v1/health`,
+      expect.any(Object),
+    );
   });
 
   it("rejects a placeholder public key before making a request", async () => {

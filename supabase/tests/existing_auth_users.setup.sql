@@ -1,6 +1,7 @@
--- Disposable-project fixture only. Run before the migration in a fresh test project.
--- One synthetic Auth row uses the intended production UUID; another intentionally
--- predates it to verify identity, not created_at order, selects the admin.
+-- Disposable-project fixture only. Run after the invoice baseline and before
+-- company_auth_approval in a fresh test project.
+-- One synthetic Auth row uses the migration's designated admin UUID; another
+-- intentionally predates it to verify identity, not created_at order, selects the admin.
 -- This script never belongs on production.
 DO $empty_disposable_precondition$
 BEGIN
@@ -29,7 +30,7 @@ VALUES
     '2019-12-31 00:00:00+00', pg_catalog.now()
   ),
   (
-    'ec016062-28da-42f3-9bd5-f89d2772af5c', 'authenticated', 'authenticated',
+    '4f7fd646-dfb5-448a-8884-2ff73ea22c77', 'authenticated', 'authenticated',
     'intended-admin@example.test', 'test-only', pg_catalog.now(),
     '{"provider":"email","providers":["email"]}'::jsonb,
     '{"display_name":"Intended Admin"}'::jsonb,
@@ -49,7 +50,7 @@ WITH fixture_invoice AS (
     subtotal, vat_rate, vat_amount, grand_total, total_profit
   )
   VALUES (
-    'ec016062-28da-42f3-9bd5-f89d2772af5c',
+    '4f7fd646-dfb5-448a-8884-2ff73ea22c77',
     'AUTHZ-PRESERVED-COMPANY-001',
     CURRENT_DATE,
     'Bootstrap preservation fixture',
