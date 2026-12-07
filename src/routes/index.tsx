@@ -3,7 +3,6 @@ import {
   Activity,
   ArrowUpRight,
   Calculator,
-  CalendarDays,
   FileText,
   Gauge,
   LayoutGrid,
@@ -45,6 +44,7 @@ import {
   useActivity,
   useAllDocuments,
   useFinancials,
+  useProfitLossRecords,
   useRemoveSupplier,
   useSaveSupplier,
   useSettings,
@@ -86,99 +86,74 @@ function DashboardMetricCard({
   value,
   caption,
   icon: Icon,
+  to,
   accent = "orange",
-  tone,
 }: {
   label: string;
   value: string;
   caption: string;
   icon: LucideIcon;
+  to: "/quotation" | "/delivery-note" | "/tax-invoice";
   accent?: "orange" | "blue" | "teal" | "violet" | "green" | "red";
-  tone?: "good" | "bad";
 }) {
   const palettes = {
     orange: {
-      border: "border-amber-500/30",
-      surface: "from-amber-500/[0.13] via-amber-500/[0.04] to-card",
-      glow: "bg-amber-400/15 group-hover:bg-amber-400/25",
-      icon: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-      value: "text-navy",
-      stripe: "from-amber-500 via-amber-300/70",
+      surface: "from-orange-500 via-amber-500 to-orange-500",
+      glow: "bg-amber-200/20 group-hover:bg-amber-100/30",
     },
     blue: {
-      border: "border-sky-500/30",
-      surface: "from-sky-500/[0.13] via-sky-500/[0.04] to-card",
-      glow: "bg-sky-400/15 group-hover:bg-sky-400/25",
-      icon: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
-      value: "text-sky-800 dark:text-sky-200",
-      stripe: "from-sky-500 via-sky-300/70",
+      surface: "from-sky-400 via-blue-500 to-blue-600",
+      glow: "bg-sky-100/20 group-hover:bg-sky-50/30",
     },
     teal: {
-      border: "border-teal-500/30",
-      surface: "from-teal-500/[0.13] via-teal-500/[0.04] to-card",
-      glow: "bg-teal-400/15 group-hover:bg-teal-400/25",
-      icon: "bg-teal-500/15 text-teal-700 dark:text-teal-300",
-      value: "text-teal-800 dark:text-teal-200",
-      stripe: "from-teal-500 via-teal-300/70",
+      surface: "from-emerald-400 via-teal-500 to-cyan-500",
+      glow: "bg-teal-100/20 group-hover:bg-teal-50/30",
     },
     violet: {
-      border: "border-violet-500/30",
-      surface: "from-violet-500/[0.12] via-violet-500/[0.04] to-card",
-      glow: "bg-violet-400/15 group-hover:bg-violet-400/25",
-      icon: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
-      value: "text-violet-800 dark:text-violet-200",
-      stripe: "from-violet-500 via-violet-300/70",
+      surface: "from-violet-500 via-purple-500 to-fuchsia-500",
+      glow: "bg-violet-100/20 group-hover:bg-violet-50/30",
     },
     green: {
-      border: "border-emerald-500/30",
-      surface: "from-emerald-500/[0.12] via-emerald-500/[0.04] to-card",
-      glow: "bg-emerald-400/15 group-hover:bg-emerald-400/25",
-      icon: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-      value: "text-success",
-      stripe: "from-emerald-500 via-emerald-300/70",
+      surface: "from-emerald-400 via-green-500 to-lime-500",
+      glow: "bg-emerald-100/20 group-hover:bg-emerald-50/30",
     },
     red: {
-      border: "border-rose-500/30",
-      surface: "from-rose-500/[0.12] via-rose-500/[0.04] to-card",
-      glow: "bg-rose-400/15 group-hover:bg-rose-400/25",
-      icon: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
-      value: "text-destructive",
-      stripe: "from-rose-500 via-rose-300/70",
+      surface: "from-rose-500 via-red-500 to-orange-500",
+      glow: "bg-rose-100/20 group-hover:bg-rose-50/30",
     },
   } as const;
   const palette = palettes[accent];
-  const valueTone =
-    tone === "good" ? "text-success" : tone === "bad" ? "text-destructive" : palette.value;
 
   return (
-    <article
-      className={`group relative min-h-[96px] overflow-hidden rounded-2xl border ${palette.border} bg-gradient-to-br ${palette.surface} p-3 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lg`}
+    <Link
+      to={to}
+      aria-label={`${label}: ${value}. View details`}
+      className={`group relative block min-h-[148px] overflow-hidden rounded-xl border border-white/25 bg-gradient-to-br ${palette.surface} text-white shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
     >
+      <div className="pointer-events-none absolute -right-10 -top-8 size-36 rounded-full border border-white/10 bg-white/[0.06] transition-transform duration-300 group-hover:scale-110" />
       <div
-        className={`pointer-events-none absolute -right-8 -top-10 size-28 rounded-full ${palette.glow} blur-2xl transition`}
+        className={`pointer-events-none absolute -bottom-16 right-5 size-40 rounded-full ${palette.glow} transition`}
       />
-      <div
-        className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${palette.stripe} to-transparent`}
-      />
-      <div className="relative flex items-center gap-3">
-        <span
-          className={`grid size-10 shrink-0 place-items-center rounded-full shadow-sm ${palette.icon}`}
-        >
-          <Icon className="size-5" aria-hidden="true" />
+      <div className="relative flex h-9 items-center justify-between border-b border-white/20 bg-white/[0.08] px-3.5">
+        <span className="grid size-6 place-items-center rounded-md bg-white/15">
+          <Icon className="size-3.5" aria-hidden="true" />
         </span>
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            {label}
-          </p>
-          <p
-            className={`mt-1 truncate font-display text-xl font-semibold leading-tight ${valueTone} sm:text-2xl`}
-          >
-            {value}
-          </p>
-          <p className="mt-1 truncate text-[11px] text-muted-foreground">{caption}</p>
-        </div>
+        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-white/90">
+          View details
+          <ArrowUpRight
+            className="size-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+            aria-hidden="true"
+          />
+        </span>
       </div>
-    </article>
+      <div className="relative flex min-h-[108px] flex-col justify-end px-4 pb-3.5 pt-3">
+        <p className="text-[10px] font-medium text-white/75">{caption}</p>
+        <p className="mt-0.5 truncate text-sm font-semibold leading-tight text-white">{label}</p>
+        <p className="mt-1 truncate font-display text-2xl font-semibold leading-none text-white sm:text-3xl">
+          {value}
+        </p>
+      </div>
+    </Link>
   );
 }
 
@@ -568,6 +543,7 @@ function SuppliersFinderDialog({
 
 function Dashboard() {
   const documents = useAllDocuments();
+  const profitLossRecords = useProfitLossRecords();
   const financials = useFinancials();
   const activity = useActivity();
   const settings = useSettings();
@@ -581,31 +557,9 @@ function Dashboard() {
 
   return (
     <div className="dashboard-page mx-auto w-full max-w-[1600px] space-y-6">
-      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-navy via-sky-950 to-navy px-5 py-5 text-navy-foreground shadow-card sm:px-7 sm:py-6">
-        <div className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full bg-sky-300/10 blur-3xl" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-1/3 bg-gradient-to-l from-sky-400/10 to-transparent" />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-4">
-            <span className="h-12 w-1 shrink-0 rounded-full bg-primary" />
-            <div className="min-w-0">
-              <h1 className="font-display text-xl font-semibold leading-tight sm:text-2xl">
-                Welcome back
-              </h1>
-              <p className="mt-1 text-sm text-navy-foreground/75">
-                Here&apos;s what&apos;s happening with your business today.
-              </p>
-            </div>
-          </div>
-          <div className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-medium text-navy-foreground shadow-sm backdrop-blur-sm">
-            <CalendarDays className="size-4 text-primary" aria-hidden="true" />
-            {formatLongDate(todayIso())}
-          </div>
-        </div>
-      </div>
-
-      {documents.isError && (
+      {(documents.isError || profitLossRecords.isError) && (
         <p role="alert" className="text-sm text-destructive">
-          {documents.error.message}
+          {documents.error?.message ?? profitLossRecords.error?.message}
         </p>
       )}
 
@@ -615,6 +569,7 @@ function Dashboard() {
           value={count("quotation")}
           caption="Saved quotations"
           icon={FileText}
+          to="/quotation"
           accent="orange"
         />
         <DashboardMetricCard
@@ -622,13 +577,15 @@ function Dashboard() {
           value={count("delivery_note")}
           caption="Saved delivery notes"
           icon={Truck}
+          to="/delivery-note"
           accent="blue"
         />
         <DashboardMetricCard
           label="Total tax invoices"
-          value={count("tax_invoice")}
-          caption="Saved tax invoices"
+          value={profitLossRecords.data === undefined ? "—" : String(profitLossRecords.data.length)}
+          caption="Saved P&L invoice records"
           icon={Receipt}
+          to="/tax-invoice"
           accent="teal"
         />
       </div>

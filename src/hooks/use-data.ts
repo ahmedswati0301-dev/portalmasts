@@ -5,7 +5,7 @@ import {
   listAllDocuments,
   saveDocument,
 } from "@/services/documents";
-import { listInvoices } from "@/services/invoiceService";
+import { countInvoices, listInvoices } from "@/services/invoiceService";
 import { listFinancialEntries } from "@/services/profitLossService";
 import { legacyTaxInvoiceStorage, storage } from "@/services/storage";
 import type {
@@ -54,6 +54,9 @@ export const useDocuments = (type: DocType) =>
 
 export const useAllDocuments = () =>
   useQuery({ queryKey: [...keys.documents, "all"], queryFn: listAllDocuments });
+
+export const useInvoiceCount = () =>
+  useQuery({ queryKey: [...keys.documents, "invoice-count"], queryFn: countInvoices });
 
 export const useFinancials = () =>
   useQuery({ queryKey: keys.financials, queryFn: listFinancialEntries });

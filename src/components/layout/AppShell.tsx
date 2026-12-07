@@ -239,7 +239,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <SidebarTrigger className="text-navy-foreground hover:bg-sidebar-accent hover:text-navy-foreground" />
               <div className="min-w-0">
                 <p className="truncate font-display text-xl font-semibold uppercase leading-6">
-                  Document Studio
+                  Welcome back
                 </p>
                 <p className="truncate text-[13px] text-navy-foreground/80">{TAGLINE}</p>
               </div>

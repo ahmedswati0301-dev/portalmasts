@@ -67,6 +67,17 @@ export async function listInvoiceRows(filters: InvoiceFilters = {}): Promise<Inv
   return records;
 }
 
+export async function countInvoiceRows(): Promise<number> {
+  await requireSignedIn();
+  const { count, error } = await getEnabledClient()
+    .from("invoices")
+    .select("id", { count: "exact", head: true })
+    .is("deleted_at", null);
+  if (error) throw error;
+  if (count === null) throw new Error("Supabase did not return the invoice count.");
+  return count;
+}
+
 export async function getInvoiceRows(id: string): Promise<InvoiceRows | null> {
   await requireSignedIn();
   const { data: invoice, error } = await getEnabledClient()

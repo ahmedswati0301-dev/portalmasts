@@ -2,6 +2,7 @@ import { lineAmount, round2 } from "@/services/calc";
 import type { DocumentRecord, LineItem } from "@/types";
 import type { CollectionStore } from "@/services/storage/types";
 import {
+  countInvoiceRows,
   deleteInvoiceRow,
   getInvoiceRows,
   listInvoiceRows,
@@ -88,6 +89,10 @@ export async function listInvoices(filters: InvoiceFilters = {}): Promise<Docume
     const records = rows.map(({ invoice, items }) => mapInvoiceRow(invoice, items));
     return records;
   });
+}
+
+export function countInvoices(): Promise<number> {
+  return countInvoiceRows();
 }
 
 export async function getInvoice(id: string): Promise<DocumentRecord | null> {
