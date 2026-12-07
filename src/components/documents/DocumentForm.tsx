@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Field, SectionCard } from "@/components/common/ui";
 import {
@@ -23,6 +23,12 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { documentTotals, formatMoney, formatNumber, lineAmount } from "@/services/calc";
+import {
+  documentNumberPrefix,
+  documentSerial,
+  formatDocumentNumber,
+  isDocumentNumberForDate,
+} from "@/services/document-numbering";
 import { blankItem } from "@/services/documents";
 import type { DocumentRecord, LineItem, Party } from "@/types";
 
@@ -49,10 +55,21 @@ interface Props {
   isSaved: boolean;
   saveUnavailable?: boolean;
   onChange: (patch: Partial<DocumentRecord>) => void;
+  onManualSerialChange?: () => void;
 }
 
-export function DocumentForm({ doc, isSaved, saveUnavailable = false, onChange }: Props) {
+export function DocumentForm({
+  doc,
+  isSaved,
+  saveUnavailable = false,
+  onChange,
+  onManualSerialChange,
+}: Props) {
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [serialDraft, setSerialDraft] = useState(() => {
+    const serial = documentSerial(doc.number);
+    return serial === null ? "" : String(serial).padStart(4, "0");
+  });
   const priced = doc.type !== "delivery_note";
   const isInvoice = doc.type === "tax_invoice";
   const totals = documentTotals(doc);
@@ -73,6 +90,39 @@ export function DocumentForm({ doc, isSaved, saveUnavailable = false, onChange }
     onChange({ customer: { ...doc.customer, ...patch } });
   const setItem = (id: string, patch: Partial<LineItem>) =>
     onChange({ items: doc.items.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
+  const currentSerial = documentSerial(doc.number);
+  const numberMatchesDate = isDocumentNumberForDate(doc.type, doc.date, doc.number);
+
+  useEffect(() => {
+    const serial = documentSerial(doc.number);
+    setSerialDraft(serial === null ? "" : String(serial).padStart(4, "0"));
+  }, [doc.id, doc.updatedAt]);
+
+  const changeSerial = (value: string) => {
+    const digits = value.replace(/\D/g, "").slice(0, 4);
+    setSerialDraft(digits);
+    if (digits.length === 4 && Number(digits) > 0) {
+      onChange({ number: formatDocumentNumber(doc.type, doc.date, digits) });
+      onManualSerialChange?.();
+    }
+  };
+
+  const commitSerial = () => {
+    if (!serialDraft || Number(serialDraft) < 1) {
+      setSerialDraft(currentSerial === null ? "" : String(currentSerial).padStart(4, "0"));
+      return;
+    }
+    try {
+      const number = formatDocumentNumber(doc.type, doc.date, serialDraft);
+      setSerialDraft(String(Number(serialDraft)).padStart(4, "0"));
+      if (number !== doc.number) {
+        onChange({ number });
+        onManualSerialChange?.();
+      }
+    } catch {
+      setSerialDraft(currentSerial === null ? "" : String(currentSerial).padStart(4, "0"));
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -81,20 +131,28 @@ export function DocumentForm({ doc, isSaved, saveUnavailable = false, onChange }
           <Field
             label={NUMBER_LABEL[doc.type]}
             htmlFor="doc-number"
-            hint={
-              isSaved
-                ? undefined
-                : saveUnavailable
-                  ? "Temporary number — verify it before issuing the PDF."
-                  : "Next number — confirmed when you save. Type to enter your own."
-            }
+            hint={saveUnavailable ? "Temporary number — verify it before issuing the PDF." : "The format is fixed; only the four serial digits can be edited."}
           >
-            <Input
-              id="doc-number"
-              value={doc.number}
-              maxLength={60}
-              onChange={(e) => onChange({ number: e.target.value })}
-            />
+            <div className="flex items-center gap-2">
+              <span className="shrink-0 rounded-md border border-input bg-muted px-2 py-2 font-mono text-xs text-muted-foreground">
+                {documentNumberPrefix(doc.type, doc.date)}
+              </span>
+              <Input
+                id="doc-number"
+                aria-label={`${NUMBER_LABEL[doc.type]} serial digits`}
+                inputMode="numeric"
+                maxLength={4}
+                value={serialDraft}
+                onChange={(e) => changeSerial(e.target.value)}
+                onBlur={commitSerial}
+                className="font-mono"
+              />
+            </div>
+            {!numberMatchesDate && isSaved && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Saved historical number: {doc.number}. It is preserved until its date or serial is changed.
+              </p>
+            )}
           </Field>
           <Field label="Date" htmlFor="doc-date">
             <Input

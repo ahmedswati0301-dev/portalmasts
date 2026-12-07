@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSaveSettings, useSettings } from "@/hooks/use-data";
+import { DOCUMENT_NUMBER_PREFIXES } from "@/services/document-numbering";
 import { imageFileToDataUrl } from "@/services/images";
 import { DOC_LABELS, DOC_TYPES, type BankDetails, type CompanySettings } from "@/types";
 
@@ -69,7 +70,9 @@ function SettingsPage() {
   const [form, setForm] = useState<CompanySettings | null>(null);
 
   useEffect(() => {
-    if (settings.data && !form) setForm(settings.data);
+    if (settings.data && !form) {
+      setForm({ ...settings.data, prefixes: DOCUMENT_NUMBER_PREFIXES });
+    }
   }, [settings.data, form]);
 
   if (!form) {
@@ -100,7 +103,12 @@ function SettingsPage() {
       return;
     }
     save.mutate(
-      { ...form, vatPercent: Math.min(100, Math.max(0, form.vatPercent || 0)), currency: form.currency.trim().toUpperCase() || "AED" },
+      {
+        ...form,
+        prefixes: DOCUMENT_NUMBER_PREFIXES,
+        vatPercent: Math.min(100, Math.max(0, form.vatPercent || 0)),
+        currency: form.currency.trim().toUpperCase() || "AED",
+      },
       {
         onSuccess: (saved) => {
           setForm(saved);
@@ -159,12 +167,17 @@ function SettingsPage() {
           {text("currency", "Default currency", { max: 8 })}
           {DOC_TYPES.map((type) => (
             <Field key={type} label={`${DOC_LABELS[type]} prefix`} htmlFor={`prefix-${type}`}>
-              <Input id={`prefix-${type}`} value={form.prefixes[type]} maxLength={30} onChange={(e) => set({ prefixes: { ...form.prefixes, [type]: e.target.value } })} />
+              <Input
+                id={`prefix-${type}`}
+                value={DOCUMENT_NUMBER_PREFIXES[type]}
+                readOnly
+                aria-readonly="true"
+              />
             </Field>
           ))}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          New documents are numbered with the prefix followed by the next five-digit number, for example {form.prefixes.delivery_note}00011.
+          The structure is fixed: company, document type, Roman month, two-digit year, and a continuous four-digit serial.
         </p>
       </SectionCard>
 

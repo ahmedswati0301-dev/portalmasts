@@ -23,6 +23,10 @@ export const DEFAULT_SETTINGS: CompanySettings = {
   },
   vatPercent: 5,
   currency: "AED",
-  prefixes: { quotation: "QT-AGT-", delivery_note: "DN-AGT-", tax_invoice: "INV-AGT-" },
+  prefixes: {
+    quotation: "MASTS-QT-",
+    delivery_note: "MASTS-DN-",
+    tax_invoice: "MASTS-INV-",
+  },
 };
 

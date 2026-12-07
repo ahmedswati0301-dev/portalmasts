@@ -8,8 +8,14 @@ import type { ProfitLossInvoiceSource, ProfitLossRecord, ProfitLossRecordDraft }
 export interface CollectionStore<T extends { id: string }> {
   list(): Promise<T[]>;
   get(id: string): Promise<T | null>;
-  upsert(item: T): Promise<T>;
+  upsert(item: T, options?: DocumentNumberSaveOptions): Promise<T>;
   remove(id: string): Promise<void>;
+}
+
+export interface DocumentNumberSaveOptions {
+  manualSerial?: boolean;
+  isExisting?: boolean;
+  preserveLegacyNumber?: boolean;
 }
 
 export interface SingletonStore<T> {

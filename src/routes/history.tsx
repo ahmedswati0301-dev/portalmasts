@@ -45,9 +45,9 @@ import {
   documentTotals,
   formatLongDate,
   formatMoney,
-  nextDocumentNumber,
   todayIso,
 } from "@/services/calc";
+import { nextDocumentNumber } from "@/services/document-numbering";
 import { DOC_LABELS, DOC_ROUTES, DOC_TYPES, type DocumentRecord } from "@/types";
 
 export const Route = createFileRoute("/history")({
@@ -117,7 +117,7 @@ function HistoryPage() {
     const duplicateDoc: DocumentRecord = {
       ...toDuplicate,
       id: crypto.randomUUID(),
-      number: nextDocumentNumber(settings.data.prefixes[toDuplicate.type], [
+      number: nextDocumentNumber(toDuplicate.type, todayIso(), [
         ...(fresh.data ?? [])
           .filter((doc) => doc.type === toDuplicate.type)
           .map((doc) => doc.number),

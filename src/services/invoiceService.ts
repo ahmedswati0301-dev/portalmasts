@@ -1,6 +1,9 @@
 import { lineAmount, round2 } from "@/services/calc";
 import type { DocumentRecord, LineItem } from "@/types";
-import type { CollectionStore } from "@/services/storage/types";
+import type {
+  CollectionStore,
+  DocumentNumberSaveOptions,
+} from "@/services/storage/types";
 import {
   countInvoiceRows,
   deleteInvoiceRow,
@@ -57,10 +60,13 @@ export function mapInvoiceRow(row: InvoiceRow, items: InvoiceItemRow[]): Documen
   };
 }
 
-function invoicePayload(doc: DocumentRecord) {
+function invoicePayload(doc: DocumentRecord, options: DocumentNumberSaveOptions) {
   return {
     id: doc.id,
     invoice_number: doc.number,
+    number_serial_manual: options.manualSerial ?? false,
+    number_is_existing: options.isExisting ?? false,
+    preserve_legacy_number: options.preserveLegacyNumber ?? false,
     date: doc.date,
     dueDate: doc.dueDate || null,
     reference: doc.reference || null,
@@ -102,7 +108,10 @@ export async function getInvoice(id: string): Promise<DocumentRecord | null> {
   });
 }
 
-export async function saveInvoice(doc: DocumentRecord): Promise<DocumentRecord> {
+export async function saveInvoice(
+  doc: DocumentRecord,
+  options: DocumentNumberSaveOptions = {},
+): Promise<DocumentRecord> {
   if (!doc.number.trim()) throw new Error("Enter an invoice number before saving.");
   const items = doc.items.map((item: LineItem) => ({
     id: item.id || crypto.randomUUID(),
@@ -114,7 +123,7 @@ export async function saveInvoice(doc: DocumentRecord): Promise<DocumentRecord> 
     unitCost: item.unitCost ?? null,
   }));
   const id = await saveInvoiceRows({
-    p_invoice: invoicePayload(doc),
+    p_invoice: invoicePayload(doc, options),
     p_items: items,
   });
   await clearSessionCache("tax-invoices");
@@ -141,6 +150,6 @@ export async function deleteInvoice(id: string): Promise<void> {
 export const supabaseInvoiceStore: CollectionStore<DocumentRecord> = {
   list: () => listInvoices(),
   get: (id) => getInvoice(id),
-  upsert: (invoice) => saveInvoice(invoice),
+  upsert: (invoice, options) => saveInvoice(invoice, options),
   remove: (id) => deleteInvoice(id),
 };

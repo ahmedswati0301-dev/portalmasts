@@ -42,6 +42,7 @@ import {
   useSettings,
 } from "@/hooks/use-data";
 import { createBlankDocument } from "@/services/documents";
+import { updateDocumentNumberDate } from "@/services/document-numbering";
 import { EXTRACTION_ACCEPT, type ExtractedFields } from "@/services/extraction";
 import { applyExtraction } from "@/services/extraction/apply";
 import { jsonTemplate, mapJsonToDocument } from "@/services/json-import";
@@ -71,6 +72,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const [doc, setDoc] = useState<DocumentRecord | null>(null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [isSaved, setIsSaved] = useState(false);
+  const [manualSerial, setManualSerial] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [scanFile, setScanFile] = useState<File | null>(null);
@@ -160,6 +162,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
       setIsSaved(false);
       setAutosaveStatus("idle");
     }
+    setManualSerial(false);
     setDirty(recoveredDraft);
     setLoadedFor(wanted);
   }, [
@@ -242,12 +245,38 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const company = settings.data;
 
   const change = (patch: Partial<DocumentRecord>) => {
-    setDoc((current) => (current ? { ...current, ...patch } : current));
+    let updatedPatch = patch;
+    if (patch.date && patch.date !== doc.date) {
+      try {
+        updatedPatch = {
+          ...patch,
+          number: updateDocumentNumberDate(doc.type, doc.number, patch.date),
+        };
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "The document number could not be updated.",
+        );
+        return;
+      }
+    }
+    if ("number" in updatedPatch && !("date" in updatedPatch)) setManualSerial(true);
+    setDoc((current) => (current ? { ...current, ...updatedPatch } : current));
     setDirty(true);
   };
 
   const replace = (next: DocumentRecord) => {
-    setDoc(next);
+    try {
+      const number =
+        next.date === doc.date
+          ? doc.number
+          : updateDocumentNumberDate(doc.type, doc.number, next.date);
+      setDoc({ ...next, number });
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "The document number could not be updated.",
+      );
+      return;
+    }
     setDirty(true);
   };
 
@@ -276,6 +305,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
       ]),
     );
     setIsSaved(false);
+    setManualSerial(false);
     setDirty(false);
     setAutosaveStatus("idle");
     setLoadedFor("new");
@@ -291,19 +321,23 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
       toast.error("Add at least one item with a description before saving.");
       return;
     }
-    saveMutation.mutate(doc, {
-      onSuccess: (saved) => {
-        setDoc(saved);
-        setIsSaved(true);
-        setDirty(false);
-        setAutosaveStatus("idle");
-        removeDraft.mutate(saved.id);
-        setLoadedFor(saved.id);
-        void navigate({ to: DOC_ROUTES[type], search: { id: saved.id }, replace: true });
-        toast.success(`${label} ${saved.number} saved.`);
+    saveMutation.mutate(
+      { document: doc, manualSerial, isExisting: isSaved },
+      {
+        onSuccess: (saved) => {
+          setDoc(saved);
+          setIsSaved(true);
+          setManualSerial(false);
+          setDirty(false);
+          setAutosaveStatus("idle");
+          removeDraft.mutate(saved.id);
+          setLoadedFor(saved.id);
+          void navigate({ to: DOC_ROUTES[type], search: { id: saved.id }, replace: true });
+          toast.success(`${label} ${saved.number} saved.`);
+        },
+        onError: (error) => toast.error(error.message),
       },
-      onError: (error) => toast.error(error.message),
-    });
+    );
   };
 
   const makePdf = async () => {
@@ -509,10 +543,12 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
         </div>
 
         <DocumentForm
+          key={doc.id}
           doc={doc}
           isSaved={isSaved}
           saveUnavailable={!!invoiceStorageError}
           onChange={change}
+          onManualSerialChange={() => setManualSerial(true)}
         />
       </div>
 

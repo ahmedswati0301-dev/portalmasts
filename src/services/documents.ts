@@ -1,5 +1,12 @@
-import { nextDocumentNumber, todayIso } from "@/services/calc";
+import { todayIso } from "@/services/calc";
+import { reserveDocumentNumber } from "@/repositories/documentNumberRepository";
+import {
+  documentSerial,
+  isDocumentNumberForDate,
+  nextDocumentNumber,
+} from "@/services/document-numbering";
 import { legacyTaxInvoiceStorage, storage } from "@/services/storage";
+import type { DocumentNumberSaveOptions } from "@/services/storage/types";
 import {
   DOC_LABELS,
   DOC_TYPES,
@@ -40,11 +47,12 @@ export function createBlankDocument(
   existingNumbers: string[],
 ): DocumentRecord {
   const now = new Date().toISOString();
+  const date = todayIso();
   return {
     id: newId(),
     type,
-    number: nextDocumentNumber(settings.prefixes[type], existingNumbers),
-    date: todayIso(),
+    number: nextDocumentNumber(type, date, existingNumbers),
+    date,
     dueDate: "",
     poNumber: "",
     reference: "",
@@ -71,17 +79,37 @@ async function logActivity(message: string) {
   for (const entry of stale) await storage.activity.remove(entry.id);
 }
 
-export async function saveDocument(doc: DocumentRecord): Promise<DocumentRecord> {
+export async function saveDocument(
+  doc: DocumentRecord,
+  options: DocumentNumberSaveOptions = {},
+): Promise<DocumentRecord> {
   const store = storage.documents[doc.type];
   const all = await store.list();
-  const number = doc.number.trim();
+  let number = doc.number.trim();
   if (!number) throw new Error("Enter a document number before saving.");
   if (all.some((d) => d.id !== doc.id && d.number.trim().toLowerCase() === number.toLowerCase())) {
     throw new Error(`${number} is already used by another ${DOC_LABELS[doc.type].toLowerCase()}.`);
   }
-  const isNew = !all.some((d) => d.id === doc.id);
-  const now = new Date().toISOString();
   const previous = all.find((d) => d.id === doc.id);
+  const isNew = !previous;
+  const now = new Date().toISOString();
+  if (
+    isDocumentNumberForDate(doc.type, doc.date, number)
+  ) {
+    const serial = documentSerial(number);
+    if (serial === null) throw new Error("The document serial is invalid.");
+    number = await reserveDocumentNumber({
+      p_doc_type: doc.type,
+      p_document_id: doc.id,
+      p_document_date: doc.date,
+      p_serial_number: serial,
+      p_manual_serial: options.manualSerial ?? false,
+      p_is_existing: options.isExisting ?? Boolean(previous),
+    });
+    if (all.some((d) => d.id !== doc.id && d.number.trim().toLowerCase() === number.toLowerCase())) {
+      throw new Error(`${number} is already used by another ${DOC_LABELS[doc.type].toLowerCase()}.`);
+    }
+  }
   const saved: DocumentRecord = {
     ...doc,
     number,
@@ -122,7 +150,10 @@ export async function saveDocument(doc: DocumentRecord): Promise<DocumentRecord>
       await storage.versions.upsert(version);
     }
   }
-  const persisted = await store.upsert(saved);
+  const persisted = await store.upsert(saved, {
+    ...options,
+    isExisting: options.isExisting ?? Boolean(previous),
+  });
   await logActivity(
     `${isNew ? "Created" : "Updated"} ${DOC_LABELS[saved.type]} ${persisted.number}`,
   );
@@ -144,7 +175,10 @@ export async function importLegacyTaxInvoices(): Promise<number> {
   const legacy = await legacyTaxInvoiceStorage.list();
   let imported = 0;
   for (const invoice of legacy) {
-    await saveDocument({ ...invoice, status: invoice.status ?? "finalized" });
+    await saveDocument(
+      { ...invoice, status: invoice.status ?? "finalized" },
+      { preserveLegacyNumber: true },
+    );
     imported += 1;
   }
   return imported;

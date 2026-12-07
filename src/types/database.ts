@@ -276,6 +276,17 @@ export interface Database {
         Args: { p_invoice: Json; p_items: Json };
         Returns: string;
       };
+      reserve_document_number: {
+        Args: {
+          p_doc_type: "tax_invoice" | "quotation" | "delivery_note";
+          p_document_id: string;
+          p_document_date: string;
+          p_serial_number: number;
+          p_manual_serial: boolean;
+          p_is_existing: boolean;
+        };
+        Returns: string;
+      };
       delete_invoice: {
         Args: { p_invoice_id: string };
         Returns: undefined;

@@ -34,7 +34,7 @@ export function isInvoiceDatabaseOperationsEnabled() {
 export function assertInvoiceDatabaseOperationsEnabled() {
   if (!isInvoiceDatabaseOperationsEnabled()) {
     throw new Error(
-      "Tax Invoice database operations remain disabled until the company-based schema, RLS policies, and authenticated flows have been verified.",
+      "Database-backed invoice operations and document numbering remain disabled until the company-based schema, RLS policies, and authenticated flows have been verified.",
     );
   }
 }

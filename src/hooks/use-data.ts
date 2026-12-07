@@ -228,7 +228,21 @@ function useDocumentInvalidation() {
 export function useSaveDocument() {
   const invalidate = useDocumentInvalidation();
   return useMutation({
-    mutationFn: (doc: DocumentRecord) => saveDocument(doc),
+    mutationFn: (
+      input:
+        | DocumentRecord
+        | {
+            document: DocumentRecord;
+            manualSerial: boolean;
+            isExisting: boolean;
+          },
+    ) =>
+      "document" in input
+        ? saveDocument(input.document, {
+            manualSerial: input.manualSerial,
+            isExisting: input.isExisting,
+          })
+        : saveDocument(input),
     onSuccess: invalidate,
   });
 }
