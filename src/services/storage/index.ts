@@ -4,6 +4,7 @@ import type {
   AppPreferences,
   CompanySettings,
   DailyTask,
+  DailyTaskSheet,
   DocumentDraft,
   DocType,
   DocumentRecord,
@@ -18,6 +19,7 @@ import { createLocalCollection, createLocalSingleton } from "./local";
 import type {
   CollectionStore,
   DailyTaskNotificationStore,
+  DailyTaskSheetStore,
   DailyTaskStore,
   ProfitLossStore,
   SingletonStore,
@@ -26,6 +28,7 @@ import { supabaseInvoiceStore } from "@/services/invoiceService";
 import { supabaseProfitLossStore } from "@/services/profitLossRecords";
 import { supabaseDailyTaskStore } from "@/services/dailyTasks";
 import { supabaseDailyTaskNotificationStore } from "@/services/dailyTaskNotifications";
+import { supabaseDailyTaskSheetStore } from "@/services/dailyTaskSheets";
 
 export type {
   CollectionStore,
@@ -53,6 +56,7 @@ export const storage: {
   versions: CollectionStore<DocumentVersion>;
   notifications: CollectionStore<AppNotification>;
   dailyTaskNotifications: DailyTaskNotificationStore;
+  dailyTaskSheets: DailyTaskSheetStore;
   profitLossRecords: ProfitLossStore;
   dailyTasks: DailyTaskStore;
 } = {
@@ -85,6 +89,7 @@ export const storage: {
   versions: createLocalCollection<DocumentVersion>("ds.document-versions"),
   notifications: createLocalCollection<AppNotification>("ds.notifications"),
   dailyTaskNotifications: supabaseDailyTaskNotificationStore,
+  dailyTaskSheets: supabaseDailyTaskSheetStore,
   profitLossRecords: supabaseProfitLossStore,
   dailyTasks: supabaseDailyTaskStore,
 };

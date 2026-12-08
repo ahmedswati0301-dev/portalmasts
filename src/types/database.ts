@@ -377,6 +377,58 @@ export interface Database {
           },
         ];
       };
+      daily_task_sheets: {
+        Row: {
+          id: string;
+          company_id: string;
+          name: string;
+          position: number;
+          row_count: number;
+          column_count: number;
+          cells: Json;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id?: string;
+          name?: string;
+          position?: number;
+          row_count?: number;
+          column_count?: number;
+          cells?: Json;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["daily_task_sheets"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "daily_task_sheets_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_task_sheets_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "document_studio_profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_task_sheets_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "document_studio_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {

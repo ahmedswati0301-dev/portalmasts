@@ -5,7 +5,7 @@ import type { Database } from "@/types/database";
 
 type DailyTaskRow = Database["public"]["Tables"]["daily_tasks"]["Row"];
 
-async function requireApprovedMember() {
+export async function requireApprovedMember() {
   const client = getSupabaseClient();
   const { data, error } = await client.auth.getSession();
   if (error) throw error;

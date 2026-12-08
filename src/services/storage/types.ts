@@ -1,6 +1,7 @@
 import type {
   DailyTask,
   DailyTaskDraft,
+  DailyTaskSheet,
   DailyTaskNotification,
   ProfitLossInvoiceSource,
   ProfitLossPaymentStatus,
@@ -46,4 +47,11 @@ export interface DailyTaskNotificationStore {
   list(): Promise<DailyTaskNotification[]>;
   markRead(id: string, readAt: string | null): Promise<void>;
   markAllRead(readAt: string): Promise<void>;
+}
+
+export interface DailyTaskSheetStore {
+  list(): Promise<DailyTaskSheet[]>;
+  create(name: string, position: number): Promise<DailyTaskSheet>;
+  save(sheet: DailyTaskSheet, expectedUpdatedAt: string): Promise<DailyTaskSheet>;
+  remove(id: string): Promise<void>;
 }

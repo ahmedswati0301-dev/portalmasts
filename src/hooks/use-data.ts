@@ -18,6 +18,7 @@ import type {
   CompanySettings,
   DailyTask,
   DailyTaskDraft,
+  DailyTaskSheet,
   DocType,
   DocumentDraft,
   DocumentRecord,
@@ -47,12 +48,16 @@ const keys = {
   profitLossRecords: ["profit-loss-records"] as const,
   profitLossInvoiceSources: ["profit-loss-invoice-sources"] as const,
   dailyTasks: ["daily-tasks"] as const,
+  dailyTaskSheets: ["daily-task-sheets"] as const,
 };
 
 export const DAILY_TASKS_QUERY_KEY = keys.dailyTasks;
 export const DAILY_TASK_NOTIFICATIONS_QUERY_KEY = ["daily-task-notifications"] as const;
 export const dailyTaskNotificationsQueryKey = (userId: string | undefined) =>
   [...DAILY_TASK_NOTIFICATIONS_QUERY_KEY, userId ?? "signed-out"] as const;
+export const DAILY_TASK_SHEETS_QUERY_KEY = keys.dailyTaskSheets;
+export const dailyTaskSheetsQueryKey = (companyId: string | undefined) =>
+  [...DAILY_TASK_SHEETS_QUERY_KEY, companyId ?? "no-company"] as const;
 
 function millisecondsUntilNextLocalDay() {
   const midnight = new Date();
@@ -93,6 +98,15 @@ export const useDailyTasks = () =>
   useQuery({
     queryKey: keys.dailyTasks,
     queryFn: () => storage.dailyTasks.list(),
+    refetchOnWindowFocus: true,
+    staleTime: 5 * 60_000,
+  });
+
+export const useDailyTaskSheets = (companyId: string | undefined) =>
+  useQuery({
+    queryKey: dailyTaskSheetsQueryKey(companyId),
+    queryFn: () => storage.dailyTaskSheets.list(),
+    enabled: Boolean(companyId),
     refetchOnWindowFocus: true,
     staleTime: 5 * 60_000,
   });
@@ -267,6 +281,46 @@ export function useDeleteDailyTask() {
   return useMutation({
     mutationFn: (id: string) => storage.dailyTasks.remove(id),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.dailyTasks }),
+  });
+}
+
+export function useCreateDailyTaskSheet(companyId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ name, position }: { name: string; position: number }) =>
+      storage.dailyTaskSheets.create(name, position),
+    onSuccess: (sheet) =>
+      client.setQueryData<DailyTaskSheet[]>(dailyTaskSheetsQueryKey(companyId), (current) =>
+        [...(current ?? []), sheet].sort((a, b) => a.position - b.position),
+      ),
+  });
+}
+
+export function useSaveDailyTaskSheet(companyId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      sheet,
+      expectedUpdatedAt,
+    }: {
+      sheet: DailyTaskSheet;
+      expectedUpdatedAt: string;
+    }) => storage.dailyTaskSheets.save(sheet, expectedUpdatedAt),
+    onSuccess: (sheet) =>
+      client.setQueryData<DailyTaskSheet[]>(dailyTaskSheetsQueryKey(companyId), (current) =>
+        (current ?? []).map((item) => (item.id === sheet.id ? sheet : item)),
+      ),
+  });
+}
+
+export function useDeleteDailyTaskSheet(companyId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => storage.dailyTaskSheets.remove(id),
+    onSuccess: (_, id) =>
+      client.setQueryData<DailyTaskSheet[]>(dailyTaskSheetsQueryKey(companyId), (current) =>
+        (current ?? []).filter((item) => item.id !== id),
+      ),
   });
 }
 

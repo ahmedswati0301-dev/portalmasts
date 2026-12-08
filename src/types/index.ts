@@ -117,6 +117,19 @@ export interface DailyTaskDraft {
   assignedTo: string | null;
 }
 
+export interface DailyTaskSheet {
+  id: string;
+  name: string;
+  position: number;
+  rowCount: number;
+  columnCount: number;
+  cells: Record<string, string>;
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SupplierRecord {
   id: string;
   name: string;
