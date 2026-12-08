@@ -5,6 +5,7 @@ import type { CompanySettings, DocumentRecord } from "@/types";
 export interface TemplateProps {
   doc: DocumentRecord;
   settings: CompanySettings;
+  fitOnePage?: boolean;
 }
 
 export const noteLines = (notes: string) =>

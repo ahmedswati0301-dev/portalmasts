@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pnlByMonth, pnlSummary } from "@/services/calc";
 import { combineFinancialEntries } from "@/services/profitLossService";
 import {
+  classifyProfitLossPaymentCategory,
   isProfitLossRecordNewlyAdded,
   summarizeProfitLossPaymentStatuses,
 } from "@/services/profitLossRecords";
@@ -71,6 +72,27 @@ describe("Profit & Loss newly-added badge", () => {
 });
 
 describe("Profit & Loss payment status analysis", () => {
+  it("classifies paid invoices independently and applies the 30-day cutoff", () => {
+    expect(
+      classifyProfitLossPaymentCategory(
+        { ...manualRecord, invoiceDate: "2026-12-02" },
+        "2026-12-31",
+      ),
+    ).toBe("processing");
+    expect(
+      classifyProfitLossPaymentCategory(
+        { ...manualRecord, invoiceDate: "2026-12-01" },
+        "2026-12-31",
+      ),
+    ).toBe("overdue");
+    expect(
+      classifyProfitLossPaymentCategory(
+        { ...manualRecord, paymentStatus: "paid", invoiceDate: "2026-01-01" },
+        "2026-12-31",
+      ),
+    ).toBe("paid");
+  });
+
   it("groups unpaid invoices under 30 days as processing and marks day 30 overdue", () => {
     const records: ProfitLossRecord[] = [
       { ...manualRecord, id: "paid", paymentStatus: "paid", invoiceDate: "2026-10-01" },

@@ -7,10 +7,13 @@ import {
 } from "@/services/documents";
 import { countInvoices, listInvoices } from "@/services/invoiceService";
 import { listFinancialEntries } from "@/services/profitLossService";
+import { listCompanyUsers } from "@/services/auth";
 import { legacyTaxInvoiceStorage, storage } from "@/services/storage";
 import type {
   AppPreferences,
   CompanySettings,
+  DailyTask,
+  DailyTaskDraft,
   DocType,
   DocumentDraft,
   DocumentRecord,
@@ -39,6 +42,7 @@ const keys = {
   notifications: ["notifications"] as const,
   profitLossRecords: ["profit-loss-records"] as const,
   profitLossInvoiceSources: ["profit-loss-invoice-sources"] as const,
+  dailyTasks: ["daily-tasks"] as const,
 };
 
 function millisecondsUntilNextLocalDay() {
@@ -75,6 +79,17 @@ export const useProfitLossRecords = () =>
     queryFn: () => storage.profitLossRecords.list(),
     staleTime: millisecondsUntilNextLocalDay(),
   });
+
+export const useDailyTasks = () =>
+  useQuery({
+    queryKey: keys.dailyTasks,
+    queryFn: () => storage.dailyTasks.list(),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+
+export const useCompanyUsers = () =>
+  useQuery({ queryKey: ["company-users"], queryFn: listCompanyUsers });
 
 export const useProfitLossInvoiceSources = (enabled = true) =>
   useQuery({
@@ -210,6 +225,31 @@ export function useDeleteProfitLossRecord() {
         client.invalidateQueries({ queryKey: keys.profitLossInvoiceSources }),
       ]);
     },
+  });
+}
+
+export function useSaveDailyTask() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (draft: DailyTaskDraft) => storage.dailyTasks.save(draft),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.dailyTasks }),
+  });
+}
+
+export function useSaveDailyTasks() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (tasks: DailyTask[]) => storage.dailyTasks.saveMany(tasks),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.dailyTasks }),
+    onError: () => client.invalidateQueries({ queryKey: keys.dailyTasks }),
+  });
+}
+
+export function useDeleteDailyTask() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => storage.dailyTasks.remove(id),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.dailyTasks }),
   });
 }
 

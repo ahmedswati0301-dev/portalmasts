@@ -75,6 +75,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const [manualSerial, setManualSerial] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [fitOnePage, setFitOnePage] = useState(false);
   const [scanFile, setScanFile] = useState<File | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
   const [existingOpen, setExistingOpen] = useState(false);
@@ -163,6 +164,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
       setAutosaveStatus("idle");
     }
     setManualSerial(false);
+    setFitOnePage(false);
     setDirty(recoveredDraft);
     setLoadedFor(wanted);
   }, [
@@ -306,6 +308,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     );
     setIsSaved(false);
     setManualSerial(false);
+    setFitOnePage(false);
     setDirty(false);
     setAutosaveStatus("idle");
     setLoadedFor("new");
@@ -547,7 +550,9 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
           doc={doc}
           isSaved={isSaved}
           saveUnavailable={!!invoiceStorageError}
+          fitOnePage={fitOnePage}
           onChange={change}
+          onFitOnePageChange={setFitOnePage}
           onManualSerialChange={() => setManualSerial(true)}
         />
       </div>
@@ -556,6 +561,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
         doc={doc}
         settings={company}
         pageRef={pageRef}
+        fitOnePage={fitOnePage}
         busy={pdfBusy}
         onOpen={openPdf}
         onDownload={downloadPdf}

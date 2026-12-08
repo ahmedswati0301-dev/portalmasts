@@ -325,7 +325,10 @@ export function ProfitLossRecords() {
               </thead>
               <tbody>
                 {records.data.map((record) => (
-                  <tr key={record.id} className="border-b border-border">
+                  <tr
+                    key={record.id}
+                    className="border-b border-border transition-colors hover:bg-muted/30"
+                  >
                     <td className="px-3 py-2.5 font-semibold text-navy">
                       <div className="flex items-center gap-2">
                         <span>{record.invoiceNumber}</span>
@@ -350,7 +353,13 @@ export function ProfitLossRecords() {
                         disabled={updatePaymentStatus.isPending}
                       >
                         <SelectTrigger
-                          className="h-8 min-w-32"
+                          className={`h-9 min-w-[136px] rounded-lg border font-semibold shadow-sm transition-colors ${
+                            record.paymentStatus === "paid"
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 focus-visible:ring-emerald-500/30 dark:border-emerald-400/40 dark:bg-emerald-400/10 dark:text-emerald-200 dark:hover:bg-emerald-400/20"
+                              : record.paymentStatus === "processing"
+                                ? "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 focus-visible:ring-amber-500/30 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100 dark:hover:bg-amber-400/20"
+                                : "border-rose-300 bg-rose-50 text-rose-950 hover:bg-rose-100 focus-visible:ring-rose-500/30 dark:border-rose-400/40 dark:bg-rose-400/10 dark:text-rose-100 dark:hover:bg-rose-400/20"
+                          }`}
                           aria-label={`Payment status for ${record.invoiceNumber}`}
                         >
                           <SelectValue />

@@ -54,7 +54,9 @@ interface Props {
   doc: DocumentRecord;
   isSaved: boolean;
   saveUnavailable?: boolean;
+  fitOnePage: boolean;
   onChange: (patch: Partial<DocumentRecord>) => void;
+  onFitOnePageChange: (fit: boolean) => void;
   onManualSerialChange?: () => void;
 }
 
@@ -62,7 +64,9 @@ export function DocumentForm({
   doc,
   isSaved,
   saveUnavailable = false,
+  fitOnePage,
   onChange,
+  onFitOnePageChange,
   onManualSerialChange,
 }: Props) {
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -311,6 +315,27 @@ export function DocumentForm({
             </Field>
           )}
         </div>
+      </SectionCard>
+
+      <SectionCard title="Page settings">
+        <Field
+          label="Page layout"
+          htmlFor="doc-page-layout"
+          hint="Fit to 1 page scales the document content to stay on one A4 page."
+        >
+          <Select
+            value={fitOnePage ? "one-page" : "automatic"}
+            onValueChange={(value) => onFitOnePageChange(value === "one-page")}
+          >
+            <SelectTrigger id="doc-page-layout">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="automatic">Automatic (current behavior)</SelectItem>
+              <SelectItem value="one-page">Fit to 1 page</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
       </SectionCard>
 
       <SectionCard

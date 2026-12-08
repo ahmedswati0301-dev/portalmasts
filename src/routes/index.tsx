@@ -1,10 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Activity,
+  ArrowRight,
   ArrowUpRight,
   Calculator,
+  CheckCircle2,
+  Clock3,
   FileText,
   Gauge,
+  Handshake,
   LayoutGrid,
   Mail,
   MapPin,
@@ -13,9 +17,11 @@ import {
   Plus,
   Receipt,
   Search,
+  TriangleAlert,
   Trash2,
   Truck,
   UserRound,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -52,6 +58,7 @@ import {
   useSuppliers,
 } from "@/hooks/use-data";
 import {
+  documentTotals,
   formatLongDate,
   formatMoney,
   formatMonth,
@@ -59,8 +66,12 @@ import {
   pnlSummary,
   todayIso,
 } from "@/services/calc";
-import { summarizeProfitLossPaymentStatuses } from "@/services/profitLossRecords";
-import { DOC_LABELS, DOC_ROUTES, type SupplierRecord } from "@/types";
+import {
+  classifyProfitLossPaymentCategory,
+  summarizeProfitLossPaymentStatuses,
+  type ProfitLossPaymentCategory,
+} from "@/services/profitLossRecords";
+import { DOC_LABELS, DOC_ROUTES, type ProfitLossRecord, type SupplierRecord } from "@/types";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -543,6 +554,32 @@ function SuppliersFinderDialog({
   );
 }
 
+function getInvoiceAgeInDays(invoiceDate: string, today: string) {
+  const invoiceTime = Date.parse(`${invoiceDate}T00:00:00.000Z`);
+  const todayTime = Date.parse(`${today}T00:00:00.000Z`);
+  return Number.isFinite(invoiceTime)
+    ? Math.max(0, Math.floor((todayTime - invoiceTime) / (24 * 60 * 60 * 1000)))
+    : 0;
+}
+
+function getPaymentAgeDetail(
+  record: ProfitLossRecord,
+  category: ProfitLossPaymentCategory,
+  today: string,
+) {
+  if (category === "paid") return "Payment recorded";
+
+  const invoiceTime = Date.parse(`${record.invoiceDate}T00:00:00.000Z`);
+  const todayTime = Date.parse(`${today}T00:00:00.000Z`);
+  if (!Number.isFinite(invoiceTime)) return "Invoice date unavailable";
+  if (invoiceTime > todayTime) return "Future-dated invoice";
+
+  const ageDays = getInvoiceAgeInDays(record.invoiceDate, today);
+  return category === "overdue"
+    ? `${ageDays - 30} days past the 30-day limit`
+    : `${30 - ageDays} days until the 30-day limit`;
+}
+
 function Dashboard() {
   const documents = useAllDocuments();
   const profitLossRecords = useProfitLossRecords();
@@ -550,43 +587,124 @@ function Dashboard() {
   const activity = useActivity();
   const settings = useSettings();
   const [finderOpen, setFinderOpen] = useState(false);
+  const [selectedPaymentStatus, setSelectedPaymentStatus] =
+    useState<ProfitLossPaymentCategory | null>(null);
   const all = documents.data ?? [];
   const currency = settings.data?.currency ?? "AED";
   const month = monthKey(todayIso());
   const summary = pnlSummary((financials.data ?? []).filter((row) => monthKey(row.date) === month));
-  const paymentSummary = summarizeProfitLossPaymentStatuses(profitLossRecords.data ?? []);
+  const today = todayIso();
+  const records = profitLossRecords.data ?? [];
+  const paymentSummary = summarizeProfitLossPaymentStatuses(records, today);
+  const recordsByPaymentStatus: Record<ProfitLossPaymentCategory, ProfitLossRecord[]> = {
+    paid: [],
+    processing: [],
+    overdue: [],
+  };
+  for (const record of records) {
+    recordsByPaymentStatus[classifyProfitLossPaymentCategory(record, today)].push(record);
+  }
+  const totalInvoiceAmount = (items: ProfitLossRecord[]) =>
+    items.reduce((total, record) => total + record.invoiceAmount, 0);
+  const paidRecords = recordsByPaymentStatus.paid;
+  const processingRecords = recordsByPaymentStatus.processing;
+  const overdueRecords = recordsByPaymentStatus.overdue;
   const paymentChart = [
     {
       key: "paid",
       label: "Paid",
+      legendLabel: "Paid",
+      cardLabel: "Paid",
       detail: "Invoices settled",
+      cardDetail: "Invoices that are fully paid",
       value: paymentSummary.paid,
+      amount: totalInvoiceAmount(paidRecords),
       color: "#16a34a",
       surface:
-        "border-emerald-200/70 bg-gradient-to-r from-emerald-50/90 to-card dark:border-emerald-400/20 dark:from-emerald-400/[0.06]",
-      iconSurface: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+        "border-emerald-200/80 bg-gradient-to-r from-emerald-50 via-emerald-50/70 to-card dark:border-emerald-400/20 dark:from-emerald-400/[0.08]",
+      iconHalo: "bg-emerald-200/60",
+      iconSurface: "bg-emerald-600 text-white shadow-emerald-700/25",
+      dividerSurface: "border-emerald-400/80",
+      badgeSurface:
+        "bg-emerald-200/80 text-emerald-900 dark:bg-emerald-400/20 dark:text-emerald-200",
+      buttonSurface: "bg-emerald-700 text-white hover:bg-emerald-800",
+      trackSurface: "bg-emerald-900/10",
+      icon: CheckCircle2,
+      records: paidRecords,
     },
     {
       key: "processing",
       label: "Processing",
+      legendLabel: "Processing",
+      cardLabel: "Processing",
       detail: "Unpaid · under 30 days",
+      cardDetail: "Invoices under review / in process",
       value: paymentSummary.processing,
+      amount: totalInvoiceAmount(processingRecords),
       color: "#eab308",
       surface:
-        "border-amber-200/70 bg-gradient-to-r from-amber-50/90 to-card dark:border-amber-400/20 dark:from-amber-400/[0.06]",
-      iconSurface: "bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
+        "border-amber-200/80 bg-gradient-to-r from-amber-50 via-amber-50/70 to-card dark:border-amber-400/20 dark:from-amber-400/[0.08]",
+      iconHalo: "bg-amber-200/60",
+      iconSurface: "bg-amber-500 text-white shadow-amber-600/25",
+      dividerSurface: "border-amber-400/80",
+      badgeSurface: "bg-amber-200/80 text-amber-900 dark:bg-amber-400/20 dark:text-amber-200",
+      buttonSurface: "bg-amber-500 text-white hover:bg-amber-600",
+      trackSurface: "bg-amber-900/10",
+      icon: Clock3,
+      records: processingRecords,
     },
     {
       key: "overdue",
       label: "Overdue unpaid",
+      legendLabel: "Overdue",
+      cardLabel: "Overdue Invoices",
       detail: "30+ days outstanding",
+      cardDetail: "Invoices past due date",
       value: paymentSummary.overdue,
+      amount: totalInvoiceAmount(overdueRecords),
       color: "#dc2626",
       surface:
-        "border-rose-200/70 bg-gradient-to-r from-rose-50/90 to-card dark:border-rose-400/20 dark:from-rose-400/[0.06]",
-      iconSurface: "bg-rose-100 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300",
+        "border-rose-200/80 bg-gradient-to-r from-rose-50 via-rose-50/70 to-card dark:border-rose-400/20 dark:from-rose-400/[0.08]",
+      iconHalo: "bg-rose-200/60",
+      iconSurface: "bg-red-600 text-white shadow-red-700/25",
+      dividerSurface: "border-red-400/80",
+      badgeSurface: "bg-rose-200/80 text-rose-900 dark:bg-rose-400/20 dark:text-rose-200",
+      buttonSurface: "bg-red-600 text-white hover:bg-red-700",
+      trackSurface: "bg-red-900/10",
+      icon: TriangleAlert,
+      records: overdueRecords,
     },
-  ];
+  ] satisfies Array<{
+    key: ProfitLossPaymentCategory;
+    label: string;
+    legendLabel: string;
+    cardLabel: string;
+    detail: string;
+    cardDetail: string;
+    value: number;
+    amount: number;
+    color: string;
+    surface: string;
+    iconHalo: string;
+    iconSurface: string;
+    dividerSurface: string;
+    badgeSurface: string;
+    buttonSurface: string;
+    trackSurface: string;
+    icon: LucideIcon;
+    records: ProfitLossRecord[];
+  }>;
+  const selectedPaymentGroup = selectedPaymentStatus
+    ? paymentChart.find((item) => item.key === selectedPaymentStatus)
+    : undefined;
+  const SelectedPaymentIcon = selectedPaymentGroup?.icon;
+  const selectedPaymentRecords = selectedPaymentGroup
+    ? [...selectedPaymentGroup.records].sort((a, b) =>
+        selectedPaymentStatus === "paid"
+          ? b.invoiceDate.localeCompare(a.invoiceDate)
+          : getInvoiceAgeInDays(b.invoiceDate, today) - getInvoiceAgeInDays(a.invoiceDate, today),
+      )
+    : [];
   const count = (type: string) =>
     documents.data ? String(all.filter((d) => d.type === type).length) : "—";
 
@@ -799,82 +917,197 @@ function Dashboard() {
             No Profit &amp; Loss invoices to analyze yet.
           </p>
         ) : (
-          <div className="grid items-center gap-4 sm:grid-cols-[minmax(220px,0.8fr)_minmax(260px,1.2fr)]">
-            <div className="relative mx-auto h-64 w-full max-w-xs rounded-3xl border border-border/60 bg-gradient-to-br from-card via-card to-slate-50/80 p-2 shadow-inner dark:to-slate-900/30">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={paymentChart}
-                    dataKey="value"
-                    nameKey="label"
-                    innerRadius="68%"
-                    outerRadius="92%"
-                    paddingAngle={2}
-                    stroke="none"
-                  >
-                    {paymentChart.map((entry) => (
-                      <Cell key={entry.key} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value, name) => [`${value} invoice${value === 1 ? "" : "s"}`, name]}
+          <div className="grid items-stretch gap-4 sm:grid-cols-[minmax(220px,0.8fr)_minmax(260px,1.2fr)]">
+            <div className="flex min-h-[546px] flex-col overflow-hidden rounded-2xl border border-blue-200/80 bg-white shadow-lg shadow-blue-950/10 dark:bg-card">
+              <div className="relative flex min-h-[82px] items-center gap-3 overflow-hidden bg-gradient-to-r from-blue-700 via-blue-800 to-blue-950 px-4 py-3 text-white">
+                <Wallet className="size-10 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-white/90 sm:text-base">
+                    Total Receivables
+                  </p>
+                  <p className="mt-0.5 truncate font-display text-xl font-bold tabular-nums sm:text-2xl">
+                    {formatMoney(
+                      totalInvoiceAmount(processingRecords) + totalInvoiceAmount(overdueRecords),
+                      currency,
+                    )}
+                  </p>
+                </div>
+                <span className="relative ml-auto grid h-12 w-14 shrink-0 grid-cols-4 items-end justify-items-center gap-1 opacity-70">
+                  <span className="h-4 w-2.5 rounded-t-sm bg-sky-300/70" />
+                  <span className="h-6 w-2.5 rounded-t-sm bg-sky-300/75" />
+                  <span className="h-8 w-2.5 rounded-t-sm bg-sky-300/80" />
+                  <span className="h-10 w-2.5 rounded-t-sm bg-sky-300/85" />
+                  <ArrowUpRight
+                    className="absolute -right-0.5 -top-1 size-6 text-sky-200"
+                    aria-hidden="true"
                   />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-display text-3xl font-semibold text-navy">
-                  {paymentSummary.total}
                 </span>
-                <span className="text-xs font-medium text-muted-foreground">
-                  {paymentSummary.total === 1 ? "Invoice" : "Invoices"}
-                </span>
+              </div>
+              <div className="flex flex-1 flex-col bg-gradient-to-b from-white via-white to-blue-50/60 dark:from-card dark:via-card dark:to-blue-950/20">
+                <div className="relative mx-auto h-[256px] w-full max-w-[320px] px-3 pt-1 sm:h-[268px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={paymentChart}
+                        dataKey="value"
+                        nameKey="label"
+                        innerRadius="68%"
+                        outerRadius="92%"
+                        paddingAngle={2}
+                        stroke="none"
+                      >
+                        {paymentChart.map((entry) => (
+                          <Cell key={entry.key} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(value, name) => [
+                          `${value} invoice${value === 1 ? "" : "s"}`,
+                          name,
+                        ]}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="font-display text-3xl font-bold leading-none text-navy sm:text-4xl">
+                      {paymentSummary.total}
+                    </span>
+                    <span className="mt-1 text-xs font-semibold text-navy">
+                      {paymentSummary.total === 1 ? "Invoice" : "Invoices"}
+                    </span>
+                    <span className="my-1.5 h-px w-24 bg-blue-200" />
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      Total Outstanding
+                    </span>
+                  </div>
+                </div>
+                <div className="mx-5 h-px bg-blue-100 dark:bg-blue-900/40" />
+                <div className="grid gap-1 px-5 py-3">
+                  {paymentChart.map((item) => {
+                    const share =
+                      paymentSummary.total > 0 ? (item.value / paymentSummary.total) * 100 : 0;
+                    return (
+                      <div
+                        key={item.key}
+                        className="grid grid-cols-[12px_minmax(0,1fr)_36px_58px] items-center gap-2 text-sm"
+                      >
+                        <span
+                          className="size-3 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate font-medium text-navy">{item.legendLabel}</span>
+                        <span className="text-right font-semibold tabular-nums text-navy">
+                          {item.value}
+                        </span>
+                        <span className="text-right font-medium tabular-nums text-muted-foreground">
+                          {share.toFixed(2)}%
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="relative mt-auto flex min-h-[94px] items-center gap-3 overflow-hidden px-5 py-3">
+                  <svg
+                    className="absolute inset-0 size-full"
+                    viewBox="0 0 400 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M0 34 C65 20 100 48 170 44 C250 40 315 18 400 8 L400 100 L0 100 Z"
+                      fill="#dbeafe"
+                    />
+                    <path
+                      d="M0 58 C75 42 110 70 190 66 C275 62 335 42 400 30 L400 100 L0 100 Z"
+                      fill="#bfdbfe"
+                      fillOpacity="0.88"
+                    />
+                  </svg>
+                  <Handshake
+                    className="relative z-10 size-9 shrink-0 text-blue-800"
+                    aria-hidden="true"
+                  />
+                  <p className="relative z-10 text-xs font-bold leading-4 text-blue-950 sm:text-sm">
+                    Reliable Sourcing.
+                    <br />
+                    Trusted Partnerships.
+                  </p>
+                </div>
               </div>
             </div>
             <div className="grid gap-3">
               {paymentChart.map((item) => {
                 const share =
-                  paymentSummary.total > 0
-                    ? Math.round((item.value / paymentSummary.total) * 100)
-                    : 0;
+                  paymentSummary.total > 0 ? (item.value / paymentSummary.total) * 100 : 0;
+                const Icon = item.icon;
 
                 return (
-                  <div
+                  <button
                     key={item.key}
-                    className={`rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${item.surface}`}
+                    type="button"
+                    aria-label={`${item.label}: ${item.value} invoices worth ${formatMoney(item.amount, currency)}. View details.`}
+                    aria-haspopup="dialog"
+                    onClick={() => setSelectedPaymentStatus(item.key)}
+                    className={`group grid min-h-[154px] w-full grid-cols-[64px_minmax(0,1fr)_112px] grid-rows-[1fr_auto] gap-x-3 rounded-2xl border p-3 text-left shadow-md transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-[174px] sm:grid-cols-[96px_minmax(0,1fr)_140px] sm:gap-x-4 sm:p-4 ${item.surface}`}
                   >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
+                    <span className="col-start-1 row-start-1 grid place-items-center">
+                      <span
+                        className={`grid size-14 place-items-center rounded-full p-1.5 sm:size-[92px] sm:p-2 ${item.iconHalo}`}
+                      >
                         <span
-                          className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.iconSurface}`}
+                          className={`grid size-full place-items-center rounded-full shadow-lg ${item.iconSurface}`}
                         >
-                          <span
-                            className="size-2.5 rounded-full"
-                            style={{ backgroundColor: item.color }}
-                          />
+                          <Icon className="size-7 sm:size-9" strokeWidth={2.5} aria-hidden="true" />
                         </span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-navy">
-                            {item.label}
-                          </span>
-                          <span className="mt-0.5 block text-xs text-muted-foreground">
-                            {item.detail}
-                          </span>
-                        </span>
-                      </div>
-                      <span className="font-display text-2xl font-semibold tabular-nums text-navy">
-                        {item.value}
                       </span>
-                    </div>
-                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-background/80">
+                    </span>
+                    <span className="col-start-2 row-start-1 flex min-w-0 flex-col justify-center py-1">
+                      <span className="truncate text-base font-bold text-navy sm:text-xl">
+                        {item.cardLabel}
+                      </span>
+                      <span className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
+                        {item.cardDetail}
+                      </span>
+                      <span className="mt-1.5 truncate font-display text-xl font-bold leading-tight text-navy sm:mt-2 sm:text-[30px]">
+                        {formatMoney(item.amount, currency)}
+                      </span>
+                    </span>
+                    <span
+                      className={`col-start-3 row-span-2 row-start-1 flex min-w-0 flex-col items-center justify-between border-l py-1 pl-2 sm:pl-4 ${item.dividerSurface}`}
+                    >
+                      <span className="flex flex-col items-center">
+                        <span className="font-display text-2xl font-bold leading-none tabular-nums text-navy sm:text-3xl">
+                          {item.value}
+                        </span>
+                        <span className="mt-1 text-[11px] text-navy sm:text-sm">Invoices</span>
+                        <span
+                          className={`mt-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums sm:px-3 sm:text-sm ${item.badgeSurface}`}
+                        >
+                          {share.toFixed(2)}%
+                        </span>
+                      </span>
+                      <span
+                        className={`inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2 py-2 text-[10px] font-bold shadow-sm transition group-hover:brightness-110 sm:gap-1.5 sm:px-3 sm:text-xs ${item.buttonSurface}`}
+                      >
+                        View Details
+                        <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+                      </span>
+                    </span>
+                    <div
+                      className={`col-span-2 col-start-1 row-start-2 mt-3 h-2.5 overflow-hidden rounded-full ${item.trackSurface}`}
+                      role="progressbar"
+                      aria-label={`${item.label} share of invoices`}
+                      aria-valuemin={0}
+                      aria-valuemax={paymentSummary.total}
+                      aria-valuenow={item.value}
+                    >
                       <div
                         className="h-full rounded-full transition-[width] duration-500"
                         style={{ backgroundColor: item.color, width: `${share}%` }}
                       />
                     </div>
-                    <p className="mt-1.5 text-right text-[11px] font-medium text-muted-foreground">
-                      {share}% of invoices
-                    </p>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -882,20 +1115,137 @@ function Dashboard() {
         )}
       </SectionCard>
 
+      <Dialog
+        open={Boolean(selectedPaymentStatus)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedPaymentStatus(null);
+        }}
+      >
+        <DialogContent className="max-w-3xl gap-5">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {selectedPaymentGroup && (
+                <span
+                  className={`grid size-9 place-items-center rounded-xl ${selectedPaymentGroup.iconSurface}`}
+                >
+                  {SelectedPaymentIcon && (
+                    <SelectedPaymentIcon className="size-4" aria-hidden="true" />
+                  )}
+                </span>
+              )}
+              {selectedPaymentGroup?.label} invoices
+            </DialogTitle>
+            <DialogDescription>
+              {selectedPaymentGroup?.detail} · {selectedPaymentGroup?.value} invoice
+              {selectedPaymentGroup?.value === 1 ? "" : "s"} ·{" "}
+              {formatMoney(selectedPaymentGroup?.amount ?? 0, currency)} total invoice value
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+            {selectedPaymentRecords.length === 0 ? (
+              <EmptyState>No invoices in this payment-status group.</EmptyState>
+            ) : (
+              selectedPaymentRecords.map((record) => (
+                <div
+                  key={record.id}
+                  className="grid gap-3 rounded-xl border border-border/70 bg-background/70 p-3 sm:grid-cols-[minmax(0,1.3fr)_auto_auto] sm:items-center"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-navy">
+                      {record.invoiceNumber}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      {record.customerName} · {formatLongDate(record.invoiceDate)}
+                    </p>
+                    <p className="mt-1 text-[11px] font-medium text-muted-foreground">
+                      {selectedPaymentStatus
+                        ? getPaymentAgeDetail(record, selectedPaymentStatus, today)
+                        : ""}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Invoice value
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-navy">
+                      {formatMoney(record.invoiceAmount, currency)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Profit / loss
+                    </p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-navy">
+                      {formatMoney(record.profitLoss, currency)}
+                    </p>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <div className="flex justify-end border-t border-border/70 pt-3">
+            <Button asChild size="sm" className="gap-1.5">
+              <Link to="/profit-loss">
+                Open Profit &amp; Loss
+                <ArrowUpRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <SectionCard
           title="Recent documents"
-          className="overflow-hidden rounded-2xl border-border/70 shadow-card"
+          className="overflow-hidden rounded-2xl border-border/70 shadow-lg shadow-slate-900/5"
           actions={
-            <Button asChild variant="outline" size="sm">
-              <Link to="/history">View all</Link>
-            </Button>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-primary">
+                {documents.isPending ? "Loading" : `${all.length} saved`}
+              </span>
+              <Button asChild variant="outline" size="sm" className="gap-1.5 rounded-xl">
+                <Link to="/history">
+                  View all
+                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
           }
         >
-          {all.length === 0 ? (
-            <EmptyState>
-              No documents saved yet. Create one above and it will appear here.
-            </EmptyState>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">Latest documents from your workspace</p>
+            {!documents.isPending && all.length > 0 && (
+              <span className="text-[11px] font-medium text-muted-foreground">
+                Showing {Math.min(all.length, 6)} of {all.length}
+              </span>
+            )}
+          </div>
+          {documents.isPending ? (
+            <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 px-5 py-12 text-center text-sm text-muted-foreground">
+              Loading recent documents…
+            </div>
+          ) : all.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-blue-200 bg-gradient-to-br from-blue-50/80 via-white to-slate-50 p-5 text-center dark:border-blue-400/20 dark:from-blue-400/[0.06] dark:via-card dark:to-card">
+              <span className="mx-auto grid size-11 place-items-center rounded-2xl bg-blue-100 text-blue-700 dark:bg-blue-400/10 dark:text-blue-300">
+                <FileText className="size-5" aria-hidden="true" />
+              </span>
+              <p className="mt-3 text-sm font-semibold text-navy">Your document space is ready</p>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-5 text-muted-foreground">
+                Create a quotation, delivery note, or tax invoice and your latest work will appear
+                here.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <Button asChild size="sm" variant="outline" className="rounded-xl">
+                  <Link to="/quotation">New quotation</Link>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="rounded-xl">
+                  <Link to="/delivery-note">New delivery note</Link>
+                </Button>
+                <Button asChild size="sm" className="rounded-xl">
+                  <Link to="/tax-invoice">New tax invoice</Link>
+                </Button>
+              </div>
+            </div>
           ) : (
             <ul className="space-y-2">
               {all.slice(0, 6).map((d) => (
@@ -903,7 +1253,7 @@ function Dashboard() {
                   <Link
                     to={DOC_ROUTES[d.type]}
                     search={{ id: d.id }}
-                    className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border/60 bg-background/60 p-3 transition hover:border-primary/30 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-4 sm:p-3.5"
+                    className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border/60 bg-gradient-to-r from-background/90 to-card p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-4 sm:p-3.5"
                   >
                     <span
                       className={`grid size-10 place-items-center rounded-xl ${
@@ -923,20 +1273,31 @@ function Dashboard() {
                       )}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-navy">
-                        {d.number}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="block truncate text-sm font-semibold text-navy">
+                          {d.number}
+                        </span>
+                        <span className="hidden shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-primary sm:inline-flex">
+                          {DOC_LABELS[d.type]}
+                        </span>
                       </span>
                       <span className="mt-1 block truncate text-xs text-muted-foreground">
                         {d.customer.name || "No customer"}
                       </span>
                     </span>
-                    <span className="text-right">
-                      <span className="block text-xs font-medium text-muted-foreground">
-                        {formatLongDate(d.date)}
+                    <span className="flex items-center gap-2">
+                      <span className="text-right">
+                        <span className="block text-sm font-semibold tabular-nums text-navy">
+                          {formatMoney(documentTotals(d).total, d.currency)}
+                        </span>
+                        <span className="mt-1 block text-[10px] font-medium text-muted-foreground">
+                          {formatLongDate(d.date)}
+                        </span>
                       </span>
-                      <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide text-primary">
-                        {DOC_LABELS[d.type]}
-                      </span>
+                      <ArrowUpRight
+                        className="hidden size-4 text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary sm:block"
+                        aria-hidden="true"
+                      />
                     </span>
                   </Link>
                 </li>
@@ -947,19 +1308,58 @@ function Dashboard() {
 
         <SectionCard
           title="Recent activity"
-          className="overflow-hidden rounded-2xl border-border/70 shadow-card"
+          className="overflow-hidden rounded-2xl border-border/70 shadow-lg shadow-slate-900/5"
+          actions={
+            <span className="rounded-full bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-sky-700 dark:text-sky-300">
+              {activity.isPending ? "Loading" : `${(activity.data ?? []).length} updates`}
+            </span>
+          }
         >
-          {(activity.data ?? []).length === 0 ? (
-            <EmptyState>Saving or deleting a document is recorded here.</EmptyState>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">A live timeline of document changes</p>
+            {(activity.data ?? []).length > 0 && (
+              <span className="text-[11px] font-medium text-muted-foreground">Newest first</span>
+            )}
+          </div>
+          {activity.isPending ? (
+            <div className="rounded-2xl border border-dashed border-border/70 bg-muted/20 px-5 py-12 text-center text-sm text-muted-foreground">
+              Loading recent activity…
+            </div>
+          ) : (activity.data ?? []).length === 0 ? (
+            <div className="flex min-h-[190px] flex-col items-center justify-center rounded-2xl border border-dashed border-sky-200 bg-gradient-to-br from-sky-50/80 via-white to-slate-50 px-5 py-6 text-center dark:border-sky-400/20 dark:from-sky-400/[0.06] dark:via-card dark:to-card">
+              <span className="grid size-11 place-items-center rounded-2xl bg-sky-100 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300">
+                <Activity className="size-5" aria-hidden="true" />
+              </span>
+              <p className="mt-3 text-sm font-semibold text-navy">No recent activity yet</p>
+              <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
+                When a document is saved or removed, its update and timestamp will appear in this
+                timeline.
+              </p>
+              <Button asChild size="sm" variant="outline" className="mt-4 gap-1.5 rounded-xl">
+                <Link to="/history">
+                  Browse document history
+                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
           ) : (
-            <ul className="relative space-y-0 before:absolute before:bottom-5 before:left-[15px] before:top-5 before:w-px before:bg-border">
+            <ul className="relative space-y-0 before:absolute before:bottom-5 before:left-[17px] before:top-5 before:w-px before:bg-gradient-to-b before:from-sky-400 before:via-border before:to-transparent">
               {(activity.data ?? []).slice(0, 8).map((entry) => (
                 <li key={entry.id} className="relative flex gap-3 pb-4 last:pb-0">
-                  <span className="relative z-10 mt-0.5 grid size-8 shrink-0 place-items-center rounded-full border border-border/70 bg-card text-primary shadow-sm">
+                  <span className="relative z-10 mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border border-sky-200 bg-white text-sky-700 shadow-sm dark:border-sky-400/20 dark:bg-card dark:text-sky-300">
                     <Activity className="size-4" aria-hidden="true" />
                   </span>
-                  <span className="min-w-0 flex-1 rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
-                    <span className="block text-sm font-medium leading-5">{entry.message}</span>
+                  <span className="min-w-0 flex-1 rounded-xl border border-border/60 bg-gradient-to-r from-background/90 to-card px-3.5 py-3 shadow-sm transition hover:border-sky-200 hover:shadow-md">
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="block text-sm font-medium leading-5 text-navy">
+                        {entry.message}
+                      </span>
+                      {entry.id === activity.data?.[0]?.id && (
+                        <span className="shrink-0 rounded-full bg-sky-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-sky-700 dark:text-sky-300">
+                          Latest
+                        </span>
+                      )}
+                    </span>
                     <span className="mt-2 block text-xs text-muted-foreground">
                       {new Date(entry.at).toLocaleString("en-GB", {
                         dateStyle: "medium",
@@ -970,6 +1370,16 @@ function Dashboard() {
                 </li>
               ))}
             </ul>
+          )}
+          {(activity.data ?? []).length > 0 && (
+            <div className="mt-4 flex justify-end border-t border-border/70 pt-3">
+              <Button asChild variant="ghost" size="sm" className="gap-1.5">
+                <Link to="/history">
+                  Browse document history
+                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
           )}
         </SectionCard>
       </div>

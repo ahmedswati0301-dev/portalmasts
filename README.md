@@ -62,6 +62,8 @@ The internal Profit & Loss ledger is company-scoped and stores record headers pl
 
 The existing invoice-derived Profit & Loss analytics and exports remain based on finalized Supabase Tax Invoices. Their VAT is output VAT; purchase input VAT is unknown there, so cost including input VAT remains unavailable in those legacy analytics.
 
+Daily Tasks are stored in the standalone Supabase project. Spreadsheet edits are written when **Save changes** is clicked. A daily `pg_cron` job permanently deletes task rows more than seven days after creation; expired rows may remain until the next daily run.
+
 ## Productivity and reporting
 
 - Use **Ctrl+K** for global document search, **Ctrl+N** to start a document, **Ctrl+S** to save, and **Ctrl+P** to open the PDF workflow. The keyboard icon in the header lists shortcuts.

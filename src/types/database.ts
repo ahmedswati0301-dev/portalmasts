@@ -224,6 +224,26 @@ export interface Database {
         Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>;
         Relationships: [];
       };
+      document_studio_profiles: {
+        Row: {
+          id: string;
+          email: string;
+          display_name: string;
+          approval_status: "pending" | "approved" | "rejected" | "suspended";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          email: string;
+          display_name?: string;
+          approval_status?: "pending" | "approved" | "rejected" | "suspended";
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["document_studio_profiles"]["Insert"]>;
+        Relationships: [];
+      };
       companies: {
         Row: { id: string; name: string; is_default: boolean; created_at: string };
         Insert: { id?: string; name: string; is_default?: boolean; created_at?: string };
@@ -245,6 +265,60 @@ export interface Database {
         };
         Update: Partial<Database["public"]["Tables"]["company_members"]["Insert"]>;
         Relationships: [];
+      };
+      daily_tasks: {
+        Row: {
+          id: string;
+          company_id: string;
+          title: string;
+          description: string;
+          task_date: string;
+          due_date: string | null;
+          priority: "low" | "normal" | "high" | "urgent";
+          status: "todo" | "in_progress" | "done";
+          assigned_to: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id?: string;
+          title: string;
+          description?: string;
+          task_date?: string;
+          due_date?: string | null;
+          priority?: "low" | "normal" | "high" | "urgent";
+          status?: "todo" | "in_progress" | "done";
+          assigned_to?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["daily_tasks"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "daily_tasks_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_tasks_assigned_to_fkey";
+            columns: ["assigned_to"];
+            isOneToOne: false;
+            referencedRelation: "document_studio_profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_tasks_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "document_studio_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: Record<string, never>;

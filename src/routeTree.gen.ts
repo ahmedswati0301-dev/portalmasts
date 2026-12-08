@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DailyTasksRouteImport } from './routes/daily-tasks'
 import { Route as DeliveryNoteRouteImport } from './routes/delivery-note'
 import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as FinancialReportsRouteImport } from './routes/financial-reports'
@@ -25,6 +26,11 @@ import { Route as TeamRouteImport } from './routes/team'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DailyTasksRoute = DailyTasksRouteImport.update({
+  id: '/daily-tasks',
+  path: '/daily-tasks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeliveryNoteRoute = DeliveryNoteRouteImport.update({
@@ -85,6 +91,7 @@ const TeamRoute = TeamRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/daily-tasks': typeof DailyTasksRoute
   '/delivery-note': typeof DeliveryNoteRoute
   '/exports': typeof ExportsRoute
   '/financial-reports': typeof FinancialReportsRoute
@@ -99,6 +106,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/daily-tasks': typeof DailyTasksRoute
   '/delivery-note': typeof DeliveryNoteRoute
   '/exports': typeof ExportsRoute
   '/financial-reports': typeof FinancialReportsRoute
@@ -114,6 +122,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/daily-tasks': typeof DailyTasksRoute
   '/delivery-note': typeof DeliveryNoteRoute
   '/exports': typeof ExportsRoute
   '/financial-reports': typeof FinancialReportsRoute
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/daily-tasks'
     | '/delivery-note'
     | '/exports'
     | '/financial-reports'
@@ -144,6 +154,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/daily-tasks'
     | '/delivery-note'
     | '/exports'
     | '/financial-reports'
@@ -158,6 +169,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/daily-tasks'
     | '/delivery-note'
     | '/exports'
     | '/financial-reports'
@@ -173,6 +185,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DailyTasksRoute: typeof DailyTasksRoute
   DeliveryNoteRoute: typeof DeliveryNoteRoute
   ExportsRoute: typeof ExportsRoute
   FinancialReportsRoute: typeof FinancialReportsRoute
@@ -193,6 +206,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/daily-tasks': {
+      id: '/daily-tasks'
+      path: '/daily-tasks'
+      fullPath: '/daily-tasks'
+      preLoaderRoute: typeof DailyTasksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/delivery-note': {
@@ -277,6 +297,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DailyTasksRoute: DailyTasksRoute,
   DeliveryNoteRoute: DeliveryNoteRoute,
   ExportsRoute: ExportsRoute,
   FinancialReportsRoute: FinancialReportsRoute,

@@ -39,16 +39,16 @@ export const Route = createFileRoute("/exports")({
 type RangeMode = "month" | "year" | "custom" | "all";
 
 const EXPORT_CARD_CLASS =
-  "group relative flex min-h-[228px] flex-col overflow-hidden rounded-xl border p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg";
+  "group relative flex min-h-[228px] flex-col overflow-hidden rounded-xl border border-l-4 p-5 shadow-md shadow-slate-900/5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg";
 
 const EXPORT_BUTTON_THEMES = {
-  tax: "border-sky-200 bg-sky-50 text-sky-800 hover:border-sky-300 hover:bg-sky-100 hover:text-sky-900 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-sky-200 dark:hover:bg-sky-400/20",
+  tax: "border-sky-500 bg-sky-100 text-sky-950 hover:border-sky-600 hover:bg-sky-200 hover:text-sky-950 dark:border-sky-400/50 dark:bg-sky-400/15 dark:text-sky-100 dark:hover:bg-sky-400/25",
   sales:
-    "border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-300 hover:bg-emerald-100 hover:text-emerald-900 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200 dark:hover:bg-emerald-400/20",
-  vat: "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-300 hover:bg-orange-100 hover:text-orange-900 dark:border-orange-400/30 dark:bg-orange-400/10 dark:text-orange-200 dark:hover:bg-orange-400/20",
+    "border-emerald-500 bg-emerald-100 text-emerald-950 hover:border-emerald-600 hover:bg-emerald-200 hover:text-emerald-950 dark:border-emerald-400/50 dark:bg-emerald-400/15 dark:text-emerald-100 dark:hover:bg-emerald-400/25",
+  vat: "border-orange-500 bg-orange-100 text-orange-950 hover:border-orange-600 hover:bg-orange-200 hover:text-orange-950 dark:border-orange-400/50 dark:bg-orange-400/15 dark:text-orange-100 dark:hover:bg-orange-400/25",
   profitLoss:
-    "border-teal-200 bg-teal-50 text-teal-800 hover:border-teal-300 hover:bg-teal-100 hover:text-teal-900 dark:border-teal-400/30 dark:bg-teal-400/10 dark:text-teal-200 dark:hover:bg-teal-400/20",
-  pdf: "border-violet-200 bg-violet-50 text-violet-800 hover:border-violet-300 hover:bg-violet-100 hover:text-violet-900 dark:border-violet-400/30 dark:bg-violet-400/10 dark:text-violet-200 dark:hover:bg-violet-400/20",
+    "border-teal-500 bg-teal-100 text-teal-950 hover:border-teal-600 hover:bg-teal-200 hover:text-teal-950 dark:border-teal-400/50 dark:bg-teal-400/15 dark:text-teal-100 dark:hover:bg-teal-400/25",
+  pdf: "border-violet-500 bg-violet-100 text-violet-950 hover:border-violet-600 hover:bg-violet-200 hover:text-violet-950 dark:border-violet-400/50 dark:bg-violet-400/15 dark:text-violet-100 dark:hover:bg-violet-400/25",
 } as const;
 
 function inRange(
@@ -168,12 +168,12 @@ function ExportCenterPage() {
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-amber-200/70 bg-gradient-to-br from-amber-50/90 via-card to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-amber-400/20 dark:from-amber-400/[0.08]">
+        <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-amber-300/80 border-t-4 border-t-amber-500 bg-gradient-to-br from-amber-100/90 via-amber-50/70 to-card p-4 shadow-md shadow-amber-950/5 transition hover:-translate-y-0.5 hover:shadow-lg dark:border-amber-400/35 dark:border-t-amber-400 dark:from-amber-400/[0.14]">
           <div className="flex items-center justify-between gap-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               Reporting period
             </p>
-            <span className="grid size-9 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300">
+            <span className="grid size-9 place-items-center rounded-lg bg-amber-500 text-white shadow-sm shadow-amber-700/20 dark:bg-amber-400 dark:text-amber-950">
               <CalendarRange className="size-4" />
             </span>
           </div>
@@ -181,12 +181,12 @@ function ExportCenterPage() {
             {periodDisplay}
           </p>
         </article>
-        <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-sky-200/70 bg-gradient-to-br from-sky-50/90 via-card to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-sky-400/20 dark:from-sky-400/[0.08]">
+        <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-sky-300/80 border-t-4 border-t-sky-500 bg-gradient-to-br from-sky-100/90 via-sky-50/70 to-card p-4 shadow-md shadow-sky-950/5 transition hover:-translate-y-0.5 hover:shadow-lg dark:border-sky-400/35 dark:border-t-sky-400 dark:from-sky-400/[0.14]">
           <div className="flex items-center justify-between gap-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               Saved documents
             </p>
-            <span className="grid size-9 place-items-center rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300">
+            <span className="grid size-9 place-items-center rounded-lg bg-sky-500 text-white shadow-sm shadow-sky-700/20 dark:bg-sky-400 dark:text-sky-950">
               <Files className="size-4" />
             </span>
           </div>
@@ -194,12 +194,12 @@ function ExportCenterPage() {
             {visibleDocuments.length}
           </p>
         </article>
-        <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 via-card to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-emerald-400/20 dark:from-emerald-400/[0.08]">
+        <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-emerald-300/80 border-t-4 border-t-emerald-500 bg-gradient-to-br from-emerald-100/90 via-emerald-50/70 to-card p-4 shadow-md shadow-emerald-950/5 transition hover:-translate-y-0.5 hover:shadow-lg dark:border-emerald-400/35 dark:border-t-emerald-400 dark:from-emerald-400/[0.14]">
           <div className="flex items-center justify-between gap-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               Finalized invoices
             </p>
-            <span className="grid size-9 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
+            <span className="grid size-9 place-items-center rounded-lg bg-emerald-600 text-white shadow-sm shadow-emerald-700/20 dark:bg-emerald-400 dark:text-emerald-950">
               <ReceiptText className="size-4" />
             </span>
           </div>
@@ -207,12 +207,12 @@ function ExportCenterPage() {
             {filteredInvoices.length}
           </p>
         </article>
-        <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-teal-200/70 bg-gradient-to-br from-teal-50/90 via-card to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-teal-400/20 dark:from-teal-400/[0.08]">
+        <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-teal-300/80 border-t-4 border-t-teal-500 bg-gradient-to-br from-teal-100/90 via-teal-50/70 to-card p-4 shadow-md shadow-teal-950/5 transition hover:-translate-y-0.5 hover:shadow-lg dark:border-teal-400/35 dark:border-t-teal-400 dark:from-teal-400/[0.14]">
           <div className="flex items-center justify-between gap-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               Internal P&amp;L records
             </p>
-            <span className="grid size-9 place-items-center rounded-lg bg-teal-100 text-teal-700 dark:bg-teal-400/10 dark:text-teal-300">
+            <span className="grid size-9 place-items-center rounded-lg bg-teal-600 text-white shadow-sm shadow-teal-700/20 dark:bg-teal-400 dark:text-teal-950">
               <TrendingUp className="size-4" />
             </span>
           </div>
@@ -223,8 +223,8 @@ function ExportCenterPage() {
       </div>
 
       <SectionCard title="Reporting period" className="overflow-hidden rounded-xl">
-        <div className="mb-4 flex items-start gap-3 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/[0.12] via-primary/[0.04] to-card px-4 py-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+        <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-300/70 bg-gradient-to-r from-amber-100/90 via-amber-50/70 to-card px-4 py-4 shadow-sm">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-500 text-white shadow-sm shadow-amber-700/20">
             <CalendarRange className="size-5" />
           </span>
           <div>
@@ -236,7 +236,7 @@ function ExportCenterPage() {
             </p>
           </div>
         </div>
-        <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
+        <div className="rounded-xl border border-slate-300/80 bg-slate-50/90 p-4 shadow-inner dark:border-border/70 dark:bg-muted/20">
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Date filter" htmlFor="export-mode" className="w-full sm:w-auto">
               <select
@@ -299,19 +299,19 @@ function ExportCenterPage() {
             )}
           </div>
           <div className="mt-4 flex flex-wrap gap-2 border-t border-border/60 pt-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200/70 bg-sky-50/80 px-3 py-1.5 text-xs font-medium text-sky-800 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-100 px-3 py-1.5 text-xs font-semibold text-sky-900 dark:border-sky-400/35 dark:bg-sky-400/15 dark:text-sky-100">
               <Files className="size-3.5" />
               {visibleDocuments.length} saved documents
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/70 bg-emerald-50/80 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-900 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-100">
               <ReceiptText className="size-3.5" />
               {filteredInvoices.length} finalized invoices
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200/70 bg-teal-50/80 px-3 py-1.5 text-xs font-medium text-teal-800 dark:border-teal-400/20 dark:bg-teal-400/10 dark:text-teal-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-300 bg-teal-100 px-3 py-1.5 text-xs font-semibold text-teal-900 dark:border-teal-400/35 dark:bg-teal-400/15 dark:text-teal-100">
               <TrendingUp className="size-3.5" />
               {internalPnlCount} internal P&amp;L records
             </span>
-            <span className="inline-flex items-center rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground">
+            <span className="inline-flex items-center rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-border dark:bg-card dark:text-foreground">
               {currency}
             </span>
           </div>
@@ -320,8 +320,8 @@ function ExportCenterPage() {
 
       <SectionCard title="Financial report exports" className="overflow-hidden rounded-xl">
         <div className="mb-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <div className="flex items-start gap-3 rounded-xl border border-amber-200/70 bg-gradient-to-br from-amber-50/80 to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700">
+          <div className="flex items-start gap-3 rounded-xl border border-amber-300/80 border-l-4 border-l-amber-500 bg-gradient-to-br from-amber-100/90 to-card p-4 shadow-md shadow-amber-950/5 transition hover:-translate-y-0.5 hover:shadow-lg">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-500 text-white shadow-sm shadow-amber-700/20">
               <ReceiptText className="size-5" />
             </span>
             <div>
@@ -331,8 +331,8 @@ function ExportCenterPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-start gap-3 rounded-xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50/80 to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-300/80 border-l-4 border-l-emerald-500 bg-gradient-to-br from-emerald-100/90 to-card p-4 shadow-md shadow-emerald-950/5 transition hover:-translate-y-0.5 hover:shadow-lg">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white shadow-sm shadow-emerald-700/20">
               <TrendingUp className="size-5" />
             </span>
             <div>
@@ -342,8 +342,8 @@ function ExportCenterPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-start gap-3 rounded-xl border border-navy/15 bg-gradient-to-br from-navy/[0.06] to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md md:col-span-2 xl:col-span-1">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-navy/10 text-navy">
+          <div className="flex items-start gap-3 rounded-xl border border-indigo-300/80 border-l-4 border-l-indigo-600 bg-gradient-to-br from-indigo-100/90 to-card p-4 shadow-md shadow-indigo-950/5 transition hover:-translate-y-0.5 hover:shadow-lg md:col-span-2 xl:col-span-1">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-700/20">
               <ShieldCheck className="size-5" />
             </span>
             <div>
@@ -357,14 +357,14 @@ function ExportCenterPage() {
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <article
-            className={`${EXPORT_CARD_CLASS} border-amber-200/70 bg-gradient-to-br from-amber-50/90 via-card to-card hover:border-amber-400/70 dark:border-amber-400/20 dark:from-amber-400/[0.08]`}
+            className={`${EXPORT_CARD_CLASS} border-amber-300/80 border-l-amber-500 bg-gradient-to-br from-amber-100/90 via-amber-50/70 to-card hover:border-amber-500/80 dark:border-amber-400/30 dark:border-l-amber-400 dark:from-amber-400/[0.14]`}
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-amber-400/10 blur-2xl transition group-hover:bg-amber-400/20"
+              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-amber-400/20 blur-2xl transition group-hover:bg-amber-400/30"
             />
             <div className="relative z-10 mb-5 flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-inset ring-primary/15 transition group-hover:scale-105">
+              <div className="flex size-11 items-center justify-center rounded-xl bg-amber-500 text-white ring-1 ring-inset ring-amber-600/30 shadow-sm transition group-hover:scale-105">
                 <FileSpreadsheet className="size-5" />
               </div>
               <span className="rounded-full border border-border bg-background/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -391,14 +391,14 @@ function ExportCenterPage() {
           </article>
 
           <article
-            className={`${EXPORT_CARD_CLASS} border-sky-200/70 bg-gradient-to-br from-sky-50/90 via-card to-card hover:border-sky-400/70 dark:border-sky-400/20 dark:from-sky-400/[0.08]`}
+            className={`${EXPORT_CARD_CLASS} border-sky-300/80 border-l-sky-500 bg-gradient-to-br from-sky-100/90 via-sky-50/70 to-card hover:border-sky-500/80 dark:border-sky-400/30 dark:border-l-sky-400 dark:from-sky-400/[0.14]`}
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-sky-400/10 blur-2xl transition group-hover:bg-sky-400/20"
+              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-sky-400/20 blur-2xl transition group-hover:bg-sky-400/30"
             />
             <div className="relative z-10 mb-5 flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-sky-100 text-sky-700 ring-1 ring-inset ring-sky-200 transition group-hover:scale-105 dark:bg-sky-400/10 dark:text-sky-300 dark:ring-sky-400/20">
+              <div className="flex size-11 items-center justify-center rounded-xl bg-sky-500 text-white ring-1 ring-inset ring-sky-600/30 shadow-sm transition group-hover:scale-105 dark:bg-sky-400 dark:text-sky-950">
                 <Landmark className="size-5" />
               </div>
               <span className="rounded-full border border-border bg-background/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -426,14 +426,14 @@ function ExportCenterPage() {
           </article>
 
           <article
-            className={`${EXPORT_CARD_CLASS} border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 via-card to-card hover:border-emerald-400/70 dark:border-emerald-400/20 dark:from-emerald-400/[0.08]`}
+            className={`${EXPORT_CARD_CLASS} border-emerald-300/80 border-l-emerald-600 bg-gradient-to-br from-emerald-100/90 via-emerald-50/70 to-card hover:border-emerald-500/80 dark:border-emerald-400/30 dark:border-l-emerald-400 dark:from-emerald-400/[0.14]`}
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-emerald-400/10 blur-2xl transition group-hover:bg-emerald-400/20"
+              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-emerald-400/20 blur-2xl transition group-hover:bg-emerald-400/30"
             />
             <div className="relative z-10 mb-5 flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-success/10 text-success ring-1 ring-inset ring-success/15 transition group-hover:scale-105">
+              <div className="flex size-11 items-center justify-center rounded-xl bg-emerald-600 text-white ring-1 ring-inset ring-emerald-700/30 shadow-sm transition group-hover:scale-105">
                 <Users className="size-5" />
               </div>
               <span className="rounded-full border border-border bg-background/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -462,14 +462,14 @@ function ExportCenterPage() {
           </article>
 
           <article
-            className={`${EXPORT_CARD_CLASS} border-orange-200/70 bg-gradient-to-br from-orange-50/90 via-card to-card hover:border-orange-400/70 dark:border-orange-400/20 dark:from-orange-400/[0.08]`}
+            className={`${EXPORT_CARD_CLASS} border-orange-300/80 border-l-orange-500 bg-gradient-to-br from-orange-100/90 via-orange-50/70 to-card hover:border-orange-500/80 dark:border-orange-400/30 dark:border-l-orange-400 dark:from-orange-400/[0.14]`}
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-orange-400/10 blur-2xl transition group-hover:bg-orange-400/20"
+              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-orange-400/20 blur-2xl transition group-hover:bg-orange-400/30"
             />
             <div className="relative z-10 mb-5 flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-orange-100 text-orange-700 ring-1 ring-inset ring-orange-200 transition group-hover:scale-105 dark:bg-orange-400/10 dark:text-orange-300 dark:ring-orange-400/20">
+              <div className="flex size-11 items-center justify-center rounded-xl bg-orange-500 text-white ring-1 ring-inset ring-orange-600/30 shadow-sm transition group-hover:scale-105 dark:bg-orange-400 dark:text-orange-950">
                 <ReceiptText className="size-5" />
               </div>
               <span className="rounded-full border border-border bg-background/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -498,14 +498,14 @@ function ExportCenterPage() {
           </article>
 
           <article
-            className={`${EXPORT_CARD_CLASS} border-teal-200/70 bg-gradient-to-br from-teal-50/90 via-card to-card hover:border-teal-400/70 dark:border-teal-400/20 dark:from-teal-400/[0.08]`}
+            className={`${EXPORT_CARD_CLASS} border-teal-300/80 border-l-teal-600 bg-gradient-to-br from-teal-100/90 via-teal-50/70 to-card hover:border-teal-500/80 dark:border-teal-400/30 dark:border-l-teal-400 dark:from-teal-400/[0.14]`}
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-teal-400/10 blur-2xl transition group-hover:bg-teal-400/20"
+              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-teal-400/20 blur-2xl transition group-hover:bg-teal-400/30"
             />
             <div className="relative z-10 mb-5 flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-success/10 text-success ring-1 ring-inset ring-success/15 transition group-hover:scale-105">
+              <div className="flex size-11 items-center justify-center rounded-xl bg-teal-600 text-white ring-1 ring-inset ring-teal-700/30 shadow-sm transition group-hover:scale-105">
                 <TrendingUp className="size-5" />
               </div>
               <span className="rounded-full border border-border bg-background/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -538,14 +538,14 @@ function ExportCenterPage() {
           </article>
 
           <article
-            className={`${EXPORT_CARD_CLASS} border-violet-200/70 bg-gradient-to-br from-violet-50/90 via-card to-card hover:border-violet-400/70 dark:border-violet-400/20 dark:from-violet-400/[0.08]`}
+            className={`${EXPORT_CARD_CLASS} border-violet-300/80 border-l-violet-600 bg-gradient-to-br from-violet-100/90 via-violet-50/70 to-card hover:border-violet-500/80 dark:border-violet-400/30 dark:border-l-violet-400 dark:from-violet-400/[0.14]`}
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-violet-400/10 blur-2xl transition group-hover:bg-violet-400/20"
+              className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-violet-400/20 blur-2xl transition group-hover:bg-violet-400/30"
             />
             <div className="relative z-10 mb-5 flex items-center justify-between">
-              <div className="flex size-11 items-center justify-center rounded-xl bg-violet-100 text-violet-700 ring-1 ring-inset ring-violet-200 transition group-hover:scale-105 dark:bg-violet-400/10 dark:text-violet-300 dark:ring-violet-400/20">
+              <div className="flex size-11 items-center justify-center rounded-xl bg-violet-600 text-white ring-1 ring-inset ring-violet-700/30 shadow-sm transition group-hover:scale-105 dark:bg-violet-400 dark:text-violet-950">
                 <FileText className="size-5" />
               </div>
               <span className="rounded-full border border-border bg-background/80 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">

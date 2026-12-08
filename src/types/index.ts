@@ -86,6 +86,37 @@ export interface TeamMember {
   role: "Admin" | "Editor" | "Viewer";
 }
 
+export const DAILY_TASK_STATUSES = ["todo", "in_progress", "done"] as const;
+export type DailyTaskStatus = (typeof DAILY_TASK_STATUSES)[number];
+
+export const DAILY_TASK_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
+export type DailyTaskPriority = (typeof DAILY_TASK_PRIORITIES)[number];
+
+export interface DailyTask {
+  id: string;
+  title: string;
+  description: string;
+  taskDate: string;
+  dueDate: string | null;
+  priority: DailyTaskPriority;
+  status: DailyTaskStatus;
+  assignedTo: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DailyTaskDraft {
+  id?: string;
+  title: string;
+  description: string;
+  taskDate: string;
+  dueDate: string | null;
+  priority: DailyTaskPriority;
+  status: DailyTaskStatus;
+  assignedTo: string | null;
+}
+
 export interface SupplierRecord {
   id: string;
   name: string;

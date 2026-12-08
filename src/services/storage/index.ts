@@ -3,6 +3,7 @@ import type {
   AppNotification,
   AppPreferences,
   CompanySettings,
+  DailyTask,
   DocumentDraft,
   DocType,
   DocumentRecord,
@@ -14,17 +15,18 @@ import type {
 } from "@/types";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { createLocalCollection, createLocalSingleton } from "./local";
-import type { CollectionStore, ProfitLossStore, SingletonStore } from "./types";
+import type { CollectionStore, DailyTaskStore, ProfitLossStore, SingletonStore } from "./types";
 import { supabaseInvoiceStore } from "@/services/invoiceService";
 import { supabaseProfitLossStore } from "@/services/profitLossRecords";
+import { supabaseDailyTaskStore } from "@/services/dailyTasks";
 
-export type { CollectionStore, ProfitLossStore, SingletonStore } from "./types";
+export type { CollectionStore, DailyTaskStore, ProfitLossStore, SingletonStore } from "./types";
 
 /**
  * The one place that decides where each kind of record lives.
  *
- * Tax invoices and internal Profit & Loss records use Supabase. Other documents and app
- * settings stay in localStorage.
+ * Tax invoices, internal Profit & Loss records, and shared Daily Tasks use Supabase.
+ * Other documents and app settings stay in localStorage.
  */
 export const storage: {
   documents: Record<DocType, CollectionStore<DocumentRecord>>;
@@ -38,6 +40,7 @@ export const storage: {
   versions: CollectionStore<DocumentVersion>;
   notifications: CollectionStore<AppNotification>;
   profitLossRecords: ProfitLossStore;
+  dailyTasks: DailyTaskStore;
 } = {
   documents: {
     quotation: createLocalCollection<DocumentRecord>("ds.documents.quotation"),
@@ -68,6 +71,7 @@ export const storage: {
   versions: createLocalCollection<DocumentVersion>("ds.document-versions"),
   notifications: createLocalCollection<AppNotification>("ds.notifications"),
   profitLossRecords: supabaseProfitLossStore,
+  dailyTasks: supabaseDailyTaskStore,
 };
 
 /** Read-only source for the explicit, non-destructive import of pre-Supabase invoices. */

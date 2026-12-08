@@ -8,6 +8,21 @@ export interface PdfMeta {
   footerLabel: string;
 }
 
+export function fitDocumentToOnePage(page: HTMLElement) {
+  const body = page.querySelector<HTMLElement>(".doc-body");
+  if (!body) return;
+
+  body.style.removeProperty("zoom");
+  body.style.removeProperty("width");
+  const footerHeight = page.querySelector<HTMLElement>(".doc-footer")?.offsetHeight ?? 49;
+  const pageLineHeight = page.querySelector<HTMLElement>(".doc-pageline")?.offsetHeight ?? 20;
+  const fitScale = Math.min(
+    1,
+    (PAGE_HEIGHT - footerHeight - pageLineHeight - 8) / body.scrollHeight,
+  );
+  page.style.setProperty("--doc-fit-scale", String(fitScale));
+}
+
 /**
  * Builds a PDF from a rendered document template (an element with class "doc").
  *
@@ -31,6 +46,28 @@ export async function renderDocumentPdf(source: HTMLElement, meta: PdfMeta): Pro
       Array.from(clone.querySelectorAll("img")).map((img) => img.decode().catch(() => undefined)),
     );
     await document.fonts.ready;
+
+    if (clone.classList.contains("doc--fit-one-page")) {
+      fitDocumentToOnePage(clone);
+      const canvas = await html2canvas(clone, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        logging: false,
+      });
+      const pdf = new jsPDF({ unit: "pt", format: "a4", compress: true });
+      pdf.addImage(
+        canvas.toDataURL("image/jpeg", 0.93),
+        "JPEG",
+        0,
+        0,
+        pdf.internal.pageSize.getWidth(),
+        pdf.internal.pageSize.getHeight(),
+        undefined,
+        "FAST",
+      );
+      return pdf.output("blob");
+    }
 
     const body = clone.querySelector<HTMLElement>(".doc-body");
     const band = clone.querySelector<HTMLElement>(".doc-footer");

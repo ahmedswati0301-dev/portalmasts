@@ -26,10 +26,25 @@ function roundPercentage(value: number) {
 }
 
 const newlyAddedBadgeWindowMs = 7 * 24 * 60 * 60 * 1000;
+const dayMilliseconds = 24 * 60 * 60 * 1000;
+
+export type ProfitLossPaymentCategory = "paid" | "processing" | "overdue";
 
 export function isProfitLossRecordNewlyAdded(newlyAddedAt: string | null, now = Date.now()) {
   const addedAt = Date.parse(newlyAddedAt ?? "");
   return Number.isFinite(addedAt) && addedAt <= now && now - addedAt <= newlyAddedBadgeWindowMs;
+}
+
+export function classifyProfitLossPaymentCategory(
+  record: Pick<ProfitLossRecord, "paymentStatus" | "invoiceDate">,
+  today = todayIso(),
+): ProfitLossPaymentCategory {
+  if (record.paymentStatus === "paid") return "paid";
+
+  const todayTime = Date.parse(`${today}T00:00:00.000Z`);
+  const invoiceTime = Date.parse(`${record.invoiceDate}T00:00:00.000Z`);
+  const overdueCutoff = todayTime - 30 * dayMilliseconds;
+  return Number.isFinite(invoiceTime) && invoiceTime <= overdueCutoff ? "overdue" : "processing";
 }
 
 export function calculateProfitLoss(invoiceAmount: number, costs: number[]) {
@@ -65,18 +80,10 @@ export function summarizeProfitLossPaymentStatuses(
   records: ProfitLossRecord[],
   today = todayIso(),
 ) {
-  const todayTime = Date.parse(`${today}T00:00:00.000Z`);
-  const overdueCutoff = todayTime - 30 * 24 * 60 * 60 * 1000;
   const summary = { paid: 0, processing: 0, overdue: 0, total: records.length };
 
   for (const record of records) {
-    if (record.paymentStatus === "paid") {
-      summary.paid += 1;
-    } else {
-      const invoiceTime = Date.parse(`${record.invoiceDate}T00:00:00.000Z`);
-      if (Number.isFinite(invoiceTime) && invoiceTime <= overdueCutoff) summary.overdue += 1;
-      else summary.processing += 1;
-    }
+    summary[classifyProfitLossPaymentCategory(record, today)] += 1;
   }
 
   return summary;

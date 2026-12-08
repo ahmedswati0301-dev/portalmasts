@@ -23,6 +23,76 @@
 }
 .doc * { box-sizing: border-box; }
 .doc-body { flex: 1; padding: 34px 45px 12px; }
+.doc--fit-one-page {
+  position: relative;
+  height: 1123px;
+  min-height: 1123px;
+  overflow: hidden;
+}
+.doc--fit-one-page .doc-body {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  padding: 20px 45px 8px;
+  transform: scale(var(--doc-fit-scale, 1));
+  transform-origin: top center;
+}
+.doc--fit-one-page .doc-body > * + * { margin-top: 11px; }
+.doc--fit-one-page .doc-head { gap: 16px; }
+.doc--fit-one-page .doc-logo { height: 60px; max-width: 270px; }
+.doc--fit-one-page .doc-names { min-height: 60px; }
+.doc--fit-one-page .doc-names .ar { font-size: 14px; }
+.doc--fit-one-page .doc-names .en { font-size: 13px; }
+.doc--fit-one-page .doc-contact { margin-top: 8px; }
+.doc--fit-one-page .doc-contact li { line-height: 13px; }
+.doc--fit-one-page .doc-head-right { width: 310px; }
+.doc--fit-one-page .doc-banner { height: 44px; }
+.doc--fit-one-page .doc-banner .stripe,
+.doc--fit-one-page .doc-banner .bg { height: 44px; }
+.doc--fit-one-page .doc-banner .title { line-height: 44px; font-size: 18px; }
+.doc--fit-one-page .doc-meta { margin-top: 8px; width: 282px; }
+.doc--fit-one-page .doc-meta td { padding: 2px 5px; height: auto; }
+.doc--fit-one-page .doc-parties { gap: 10px; }
+.doc--fit-one-page .doc-box-head { padding: 4px 8px; }
+.doc--fit-one-page .doc-box-body { padding: 5px 8px 6px; }
+.doc--fit-one-page .doc-kv { margin-top: 2px; }
+.doc--fit-one-page .doc-table th { padding: 5px 4px; font-size: 10px; }
+.doc--fit-one-page .doc-table td { padding: 5px 6px; }
+.doc--fit-one-page .doc-total-qty { margin-top: 12px !important; padding: 8px; }
+.doc--fit-one-page .doc-summary { gap: 12px; margin-top: 12px !important; }
+.doc--fit-one-page .doc-words { padding: 8px; min-height: 0; }
+.doc--fit-one-page .doc-totals td { padding: 4px 8px; }
+.doc--fit-one-page .doc-totals tr.grand td { padding: 7px 8px; }
+.doc--fit-one-page .doc-bullets { margin-top: 5px; }
+.doc--fit-one-page .doc-bullets li { margin-top: 4px; }
+.doc--fit-one-page .doc-plain { margin-top: 5px; }
+.doc--fit-one-page .doc-signs { gap: 10px; margin-top: 14px !important; }
+.doc--fit-one-page .doc-sign-body { min-height: 90px; padding: 7px 8px 6px; }
+.doc--fit-one-page .doc-sign-free { margin-top: 12px !important; }
+.doc--fit-one-page .doc-sign-art { height: 62px; }
+.doc--fit-one-page .doc-sign-art .sig { width: 112px; }
+.doc--fit-one-page .doc-sign-art .stamp { left: 145px; width: 86px; }
+.doc--fit-one-page .doc-bank { margin-top: 14px !important; }
+.doc--fit-one-page .doc-bank th { padding: 4px 8px; }
+.doc--fit-one-page .doc-bank td { padding: 3px 8px; }
+.doc--fit-one-page .doc-pageline {
+  position: absolute;
+  right: 0;
+  bottom: 40px;
+  left: 0;
+  padding: 0 35px 7px;
+}
+.doc--fit-one-page .doc-footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 40px;
+  padding: 0 35px;
+}
+.doc--fit-one-page .doc-footer .wedge { height: 40px; }
+.doc--fit-one-page .doc-footer .thanks { font-size: 13px; }
+.doc--fit-one-page .doc-footer .web { font-size: 11px; }
 .doc-body > * + * { margin-top: 19px; }
 
 .doc-head { display: flex; justify-content: space-between; gap: 24px; }

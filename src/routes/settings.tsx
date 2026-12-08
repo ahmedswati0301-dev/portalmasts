@@ -30,7 +30,7 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
   return (
     <div className="space-y-1.5">
       <p className="text-[13px] font-semibold text-muted-foreground">{label}</p>
-      <div className="flex h-24 items-center justify-center rounded-md border border-dashed border-input bg-card p-2">
+      <div className="flex h-24 items-center justify-center rounded-xl border border-dashed border-input bg-card p-2">
         {value ? <img src={value} alt={label} className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-muted-foreground">None</span>}
       </div>
       <div className="flex gap-2">
@@ -120,7 +120,7 @@ function SettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <PageTitle
         icon={SlidersHorizontal}
         actions={
@@ -131,8 +131,14 @@ function SettingsPage() {
       >
         Company Settings
       </PageTitle>
+      <p className="text-sm text-muted-foreground">
+        Company details and defaults used on new documents.
+      </p>
 
-      <SectionCard title="Company">
+      <SectionCard
+        title="Company"
+        className="overflow-hidden rounded-xl border-amber-400/90 border-t-4 border-t-amber-600 bg-gradient-to-br from-amber-300/85 via-amber-100/80 to-card shadow-md shadow-amber-950/10 dark:border-amber-400/50 dark:border-t-amber-400 dark:from-amber-500/[0.24]"
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           {text("name", "Company name (English)")}
           {text("nameArabic", "Company name (Arabic)", { dir: "rtl" })}
@@ -148,7 +154,10 @@ function SettingsPage() {
         </div>
       </SectionCard>
 
-      <SectionCard title="Logo, signature and stamp">
+      <SectionCard
+        title="Logo, signature and stamp"
+        className="overflow-hidden rounded-xl border-sky-400/90 border-t-4 border-t-sky-600 bg-gradient-to-br from-sky-300/85 via-sky-100/80 to-card shadow-md shadow-sky-950/10 dark:border-sky-400/50 dark:border-t-sky-400 dark:from-sky-500/[0.24]"
+      >
         <div className="grid gap-5 sm:grid-cols-3">
           <ImageField label="Company logo" value={form.logo} onChange={(logo) => set({ logo })} />
           <ImageField label="Signature" value={form.signature} onChange={(signature) => set({ signature })} />
@@ -159,8 +168,11 @@ function SettingsPage() {
         </p>
       </SectionCard>
 
-      <SectionCard title="Defaults and numbering">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <SectionCard
+        title="Defaults and numbering"
+        className="overflow-hidden rounded-xl border-violet-400/90 border-t-4 border-t-violet-600 bg-gradient-to-br from-violet-300/85 via-violet-100/80 to-card shadow-md shadow-violet-950/10 dark:border-violet-400/50 dark:border-t-violet-400 dark:from-violet-500/[0.24]"
+      >
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Default VAT %" htmlFor="set-vat">
             <Input id="set-vat" type="number" min={0} max={100} step="any" value={form.vatPercent} onChange={(e) => set({ vatPercent: Number(e.target.value) || 0 })} />
           </Field>
@@ -182,7 +194,10 @@ function SettingsPage() {
         </p>
       </SectionCard>
 
-      <SectionCard title="Bank details (printed on tax invoices)">
+      <SectionCard
+        title="Bank details (printed on tax invoices)"
+        className="overflow-hidden rounded-xl border-emerald-400/90 border-t-4 border-t-emerald-600 bg-gradient-to-br from-emerald-300/85 via-emerald-100/80 to-card shadow-md shadow-emerald-950/10 dark:border-emerald-400/50 dark:border-t-emerald-400 dark:from-emerald-500/[0.24]"
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           {bank("bankName", "Bank name")}
           {bank("accountType", "Account type")}

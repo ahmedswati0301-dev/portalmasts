@@ -88,6 +88,12 @@ function FinancialReportsPage() {
   const financialEntries = allFinancialEntries.filter((entry) =>
     matchesPeriod(entry, mode, month, year, from, to),
   );
+  const manualRecordCount = financialEntries.filter(
+    (entry) => entry.source === "profit_loss_record",
+  ).length;
+  const finalizedRecordCount = financialEntries.filter(
+    (entry) => entry.source === "tax_invoice",
+  ).length;
   const combinedSummary = pnlSummary(financialEntries);
   const combinedByMonth = pnlByMonth(financialEntries);
   const allMonths = monthlyRevenue(all);
@@ -116,6 +122,8 @@ function FinancialReportsPage() {
   const profit = revenue - cost;
   const margin = revenue ? (profit / revenue) * 100 : 0;
   const period = periodLabel(mode, month, year, from, to);
+  const currentMonth = todayIso().slice(0, 7);
+  const viewingCurrentMonth = mode === "month" && month === currentMonth;
   const vatIncomplete = combinedSummary.vat === null;
   const lossRecorded = combinedSummary.profit < 0;
 
@@ -209,47 +217,64 @@ function FinancialReportsPage() {
         title={`Combined Profit & Loss · ${period}`}
         className="overflow-hidden rounded-xl"
       >
-        <div className="mb-5 flex items-start gap-3 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/[0.12] via-primary/[0.04] to-card px-4 py-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/80 bg-gradient-to-r from-amber-100/90 via-amber-50/80 to-card px-4 py-4 shadow-sm shadow-amber-950/5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-500 text-white shadow-sm shadow-amber-700/20">
             <ChartNoAxesCombined className="size-5" />
           </span>
-          <p className="text-sm leading-6 text-muted-foreground">
-            Combines standalone internal P&amp;L records with finalized Tax Invoices. Manual records
-            do not contain output VAT, so their VAT is not included in VAT-specific registers below.
-          </p>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
+            <p className="min-w-[220px] flex-1 text-sm leading-6 text-muted-foreground">
+              Combines standalone internal P&amp;L records with finalized Tax Invoices. Manual
+              records do not contain output VAT, so their VAT is not included in VAT-specific
+              registers below.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-950 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-100">
+                {manualRecordCount} manual P&amp;L
+              </span>
+              <span className="rounded-full border border-orange-300 bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-950 dark:border-orange-400/35 dark:bg-orange-400/15 dark:text-orange-100">
+                {finalizedRecordCount} finalized invoices
+              </span>
+            </div>
+          </div>
         </div>
         <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-amber-200/70 bg-gradient-to-br from-amber-50/90 via-card to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-amber-400/20 dark:from-amber-400/[0.08]">
+          <article className="group relative min-h-[142px] overflow-hidden rounded-xl border border-amber-300/80 border-t-4 border-t-amber-500 bg-gradient-to-br from-amber-100/90 via-amber-50/70 to-card p-4 shadow-md shadow-amber-950/5 transition hover:-translate-y-0.5 hover:shadow-lg dark:border-amber-400/35 dark:border-t-amber-400 dark:from-amber-400/[0.14]">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                 Invoice amount
               </p>
-              <span className="grid size-9 place-items-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300">
+              <span className="grid size-9 place-items-center rounded-lg bg-amber-500 text-white shadow-sm shadow-amber-700/20 dark:bg-amber-400 dark:text-amber-950">
                 <ReceiptText className="size-4" />
               </span>
             </div>
             <p className="mt-3 font-display text-[25px] font-semibold leading-none text-navy">
               {formatMoney(combinedSummary.invoiceAmount, currency)}
             </p>
+            <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+              Combined manual P&amp;L and finalized invoice value
+            </p>
           </article>
-          <article className="group relative min-h-[126px] overflow-hidden rounded-xl border border-sky-200/70 bg-gradient-to-br from-sky-50/90 via-card to-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-sky-400/20 dark:from-sky-400/[0.08]">
+          <article className="group relative min-h-[142px] overflow-hidden rounded-xl border border-sky-300/80 border-t-4 border-t-sky-500 bg-gradient-to-br from-sky-100/90 via-sky-50/70 to-card p-4 shadow-md shadow-sky-950/5 transition hover:-translate-y-0.5 hover:shadow-lg dark:border-sky-400/35 dark:border-t-sky-400 dark:from-sky-400/[0.14]">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                 Financial records
               </p>
-              <span className="grid size-9 place-items-center rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-400/10 dark:text-sky-300">
+              <span className="grid size-9 place-items-center rounded-lg bg-sky-500 text-white shadow-sm shadow-sky-700/20 dark:bg-sky-400 dark:text-sky-950">
                 <Files className="size-4" />
               </span>
             </div>
             <p className="mt-3 font-display text-[25px] font-semibold leading-none text-navy">
               {combinedSummary.count}
             </p>
+            <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+              {manualRecordCount} manual P&amp;L · {finalizedRecordCount} finalized Tax Invoices
+            </p>
           </article>
           <article
-            className={`group relative min-h-[126px] overflow-hidden rounded-xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
+            className={`group relative min-h-[142px] overflow-hidden rounded-xl border p-4 shadow-md transition hover:-translate-y-0.5 hover:shadow-lg ${
               vatIncomplete
-                ? "border-orange-200/70 bg-gradient-to-br from-orange-50/90 via-card to-card dark:border-orange-400/20 dark:from-orange-400/[0.08]"
-                : "border-emerald-200/70 bg-gradient-to-br from-emerald-50/90 via-card to-card dark:border-emerald-400/20 dark:from-emerald-400/[0.08]"
+                ? "border-orange-300/80 border-t-4 border-t-orange-500 bg-gradient-to-br from-orange-100/90 via-orange-50/70 to-card shadow-orange-950/5 dark:border-orange-400/35 dark:border-t-orange-400 dark:from-orange-400/[0.14]"
+                : "border-emerald-300/80 border-t-4 border-t-emerald-500 bg-gradient-to-br from-emerald-100/90 via-emerald-50/70 to-card shadow-emerald-950/5 dark:border-emerald-400/35 dark:border-t-emerald-400 dark:from-emerald-400/[0.14]"
             }`}
           >
             <div className="flex items-center justify-between gap-3">
@@ -259,8 +284,8 @@ function FinancialReportsPage() {
               <span
                 className={`grid size-9 place-items-center rounded-lg ${
                   vatIncomplete
-                    ? "bg-orange-100 text-orange-700 dark:bg-orange-400/10 dark:text-orange-300"
-                    : "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
+                    ? "bg-orange-500 text-white shadow-sm shadow-orange-700/20 dark:bg-orange-400 dark:text-orange-950"
+                    : "bg-emerald-600 text-white shadow-sm shadow-emerald-700/20 dark:bg-emerald-400 dark:text-emerald-950"
                 }`}
               >
                 {vatIncomplete ? (
@@ -275,14 +300,21 @@ function FinancialReportsPage() {
                 vatIncomplete ? "text-orange-700 dark:text-orange-300" : "text-navy"
               }`}
             >
-              {vatIncomplete ? "Incomplete" : formatMoney(combinedSummary.vat, currency)}
+              {combinedSummary.vat === null
+                ? "Incomplete"
+                : formatMoney(combinedSummary.vat, currency)}
+            </p>
+            <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+              {vatIncomplete
+                ? "Manual P&L records do not include output VAT"
+                : "Recorded output VAT for this period"}
             </p>
           </article>
           <article
-            className={`group relative min-h-[126px] overflow-hidden rounded-xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
+            className={`group relative min-h-[142px] overflow-hidden rounded-xl border p-4 shadow-md transition hover:-translate-y-0.5 hover:shadow-lg ${
               lossRecorded
-                ? "border-rose-200/70 bg-gradient-to-br from-rose-50/90 via-card to-card dark:border-rose-400/20 dark:from-rose-400/[0.08]"
-                : "border-teal-200/70 bg-gradient-to-br from-teal-50/90 via-card to-card dark:border-teal-400/20 dark:from-teal-400/[0.08]"
+                ? "border-rose-300/80 border-t-4 border-t-rose-500 bg-gradient-to-br from-rose-100/90 via-rose-50/70 to-card shadow-rose-950/5 dark:border-rose-400/35 dark:border-t-rose-400 dark:from-rose-400/[0.14]"
+                : "border-teal-300/80 border-t-4 border-t-teal-500 bg-gradient-to-br from-teal-100/90 via-teal-50/70 to-card shadow-teal-950/5 dark:border-teal-400/35 dark:border-t-teal-400 dark:from-teal-400/[0.14]"
             }`}
           >
             <div className="flex items-center justify-between gap-3">
@@ -292,8 +324,8 @@ function FinancialReportsPage() {
               <span
                 className={`grid size-9 place-items-center rounded-lg ${
                   lossRecorded
-                    ? "bg-rose-100 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300"
-                    : "bg-teal-100 text-teal-700 dark:bg-teal-400/10 dark:text-teal-300"
+                    ? "bg-rose-500 text-white shadow-sm shadow-rose-700/20 dark:bg-rose-400 dark:text-rose-950"
+                    : "bg-teal-600 text-white shadow-sm shadow-teal-700/20 dark:bg-teal-400 dark:text-teal-950"
                 }`}
               >
                 {lossRecorded ? (
@@ -312,6 +344,9 @@ function FinancialReportsPage() {
             >
               {formatMoney(combinedSummary.profit, currency)}
             </p>
+            <p className="mt-2 text-[11px] leading-4 text-muted-foreground">
+              {combinedSummary.margin.toFixed(2)}% margin on invoice amount
+            </p>
           </article>
         </div>
         {financials.isLoading ? (
@@ -319,7 +354,44 @@ function FinancialReportsPage() {
             Loading combined financial records…
           </p>
         ) : financialEntries.length === 0 ? (
-          <EmptyState>No financial records match this reporting period.</EmptyState>
+          <div className="relative overflow-hidden rounded-2xl border border-dashed border-blue-200/80 bg-gradient-to-br from-blue-50/80 via-card to-slate-50/70 px-5 py-7 text-center shadow-inner dark:border-blue-400/20 dark:from-blue-400/[0.06] dark:to-card">
+            <span className="mx-auto grid size-11 place-items-center rounded-2xl bg-blue-100 text-blue-700 dark:bg-blue-400/10 dark:text-blue-300">
+              <ChartNoAxesCombined className="size-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 text-sm font-semibold text-navy">
+              No financial records match {period}
+            </p>
+            <p className="mx-auto mt-1 max-w-xl text-xs leading-5 text-muted-foreground">
+              Try another reporting period, or open Profit &amp; Loss to review and add internal
+              records.
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <span className="rounded-full border border-border/70 bg-background/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                {manualRecordCount} manual P&amp;L records
+              </span>
+              <span className="rounded-full border border-border/70 bg-background/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                {finalizedRecordCount} finalized tax invoices
+              </span>
+            </div>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {!viewingCurrentMonth && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setMode("month");
+                    setMonth(currentMonth);
+                  }}
+                >
+                  View current month
+                </Button>
+              )}
+              <Button asChild size="sm">
+                <Link to="/profit-loss">Open Profit &amp; Loss</Link>
+              </Button>
+            </div>
+          </div>
         ) : (
           <>
             <h3 className="mb-2 font-semibold">Month-wise totals</h3>

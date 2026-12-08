@@ -6,6 +6,7 @@ import {
   HardDrive,
   History,
   LayoutGrid,
+  ListTodo,
   Moon,
   Plus,
   Receipt,
@@ -51,6 +52,7 @@ import { DOC_ROUTES, type DocType } from "@/types";
 type NavPath =
   | "/"
   | "/profit-loss"
+  | "/daily-tasks"
   | "/quotation"
   | "/delivery-note"
   | "/tax-invoice"
@@ -70,6 +72,7 @@ const NAV: Array<{
     items: [
       { title: "Dashboard", to: "/", icon: LayoutGrid },
       { title: "Profit & Loss", to: "/profit-loss", icon: ChartNoAxesCombined },
+      { title: "Daily Tasks", to: "/daily-tasks", icon: ListTodo },
       { title: "Financial Reports", to: "/financial-reports", icon: ChartNoAxesCombined },
       { title: "Export Center", to: "/exports", icon: HardDrive },
     ],

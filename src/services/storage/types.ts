@@ -1,4 +1,6 @@
 import type {
+  DailyTask,
+  DailyTaskDraft,
   ProfitLossInvoiceSource,
   ProfitLossPaymentStatus,
   ProfitLossRecord,
@@ -32,4 +34,9 @@ export interface ProfitLossStore extends CollectionStore<ProfitLossRecord> {
   save(draft: ProfitLossRecordDraft): Promise<ProfitLossRecord>;
   updatePaymentStatus(record: ProfitLossRecord, status: ProfitLossPaymentStatus): Promise<void>;
   listInvoiceSources(): Promise<ProfitLossInvoiceSource[]>;
+}
+
+export interface DailyTaskStore extends CollectionStore<DailyTask> {
+  save(draft: DailyTaskDraft): Promise<DailyTask>;
+  saveMany(tasks: DailyTask[]): Promise<void>;
 }

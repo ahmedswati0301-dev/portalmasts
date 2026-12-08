@@ -1,7 +1,7 @@
 import { Download, ExternalLink, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
-import { PAGE_WIDTH } from "@/services/pdf/generate";
+import { fitDocumentToOnePage, PAGE_WIDTH } from "@/services/pdf/generate";
 import type { CompanySettings, DocumentRecord } from "@/types";
 import { DocumentTemplate } from "./templates";
 
@@ -9,16 +9,38 @@ interface Props {
   doc: DocumentRecord;
   settings: CompanySettings;
   pageRef: RefObject<HTMLDivElement | null>;
+  fitOnePage: boolean;
   busy: boolean;
   onOpen: () => void;
   onDownload: () => void;
 }
 
 /** The A4 page, shrunk to fit the panel. The PDF is made from the same element at full size. */
-export function LivePreview({ doc, settings, pageRef, busy, onOpen, onDownload }: Props) {
+export function LivePreview({
+  doc,
+  settings,
+  pageRef,
+  fitOnePage,
+  busy,
+  onOpen,
+  onDownload,
+}: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
   const [pageHeight, setPageHeight] = useState(1123);
+
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    const body = page?.querySelector<HTMLElement>(".doc-body");
+    if (!page || !body) return;
+
+    if (fitOnePage) fitDocumentToOnePage(page);
+    else {
+      body.style.removeProperty("zoom");
+      body.style.removeProperty("width");
+      page.style.removeProperty("--doc-fit-scale");
+    }
+  }, [doc, fitOnePage, pageRef, settings]);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -51,9 +73,15 @@ export function LivePreview({ doc, settings, pageRef, busy, onOpen, onDownload }
         </div>
       </header>
       <div className="max-h-[calc(100vh-10rem)] overflow-y-auto bg-muted p-2">
-        <div ref={frameRef} className="overflow-hidden shadow-card" style={{ height: pageHeight * scale }}>
-          <div style={{ width: PAGE_WIDTH, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-            <DocumentTemplate ref={pageRef} doc={doc} settings={settings} />
+        <div
+          ref={frameRef}
+          className="overflow-hidden shadow-card"
+          style={{ height: pageHeight * scale }}
+        >
+          <div
+            style={{ width: PAGE_WIDTH, transform: `scale(${scale})`, transformOrigin: "top left" }}
+          >
+            <DocumentTemplate ref={pageRef} doc={doc} settings={settings} fitOnePage={fitOnePage} />
           </div>
         </div>
       </div>
