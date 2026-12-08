@@ -177,7 +177,8 @@ function SettingsPage() {
           ))}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          The structure is fixed: company, document type, Roman month, two-digit year, and a continuous four-digit serial.
+          The structure is fixed: company, document type, two-digit year, and a continuous
+          five-digit serial.
         </p>
       </SectionCard>
 

@@ -40,6 +40,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import {
   useActivity,
   useAllDocuments,
@@ -58,6 +59,7 @@ import {
   pnlSummary,
   todayIso,
 } from "@/services/calc";
+import { summarizeProfitLossPaymentStatuses } from "@/services/profitLossRecords";
 import { DOC_LABELS, DOC_ROUTES, type SupplierRecord } from "@/types";
 
 export const Route = createFileRoute("/")({
@@ -552,6 +554,39 @@ function Dashboard() {
   const currency = settings.data?.currency ?? "AED";
   const month = monthKey(todayIso());
   const summary = pnlSummary((financials.data ?? []).filter((row) => monthKey(row.date) === month));
+  const paymentSummary = summarizeProfitLossPaymentStatuses(profitLossRecords.data ?? []);
+  const paymentChart = [
+    {
+      key: "paid",
+      label: "Paid",
+      detail: "Invoices settled",
+      value: paymentSummary.paid,
+      color: "#16a34a",
+      surface:
+        "border-emerald-200/70 bg-gradient-to-r from-emerald-50/90 to-card dark:border-emerald-400/20 dark:from-emerald-400/[0.06]",
+      iconSurface: "bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+    },
+    {
+      key: "processing",
+      label: "Processing",
+      detail: "Unpaid · under 30 days",
+      value: paymentSummary.processing,
+      color: "#eab308",
+      surface:
+        "border-amber-200/70 bg-gradient-to-r from-amber-50/90 to-card dark:border-amber-400/20 dark:from-amber-400/[0.06]",
+      iconSurface: "bg-amber-100 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
+    },
+    {
+      key: "overdue",
+      label: "Overdue unpaid",
+      detail: "30+ days outstanding",
+      value: paymentSummary.overdue,
+      color: "#dc2626",
+      surface:
+        "border-rose-200/70 bg-gradient-to-r from-rose-50/90 to-card dark:border-rose-400/20 dark:from-rose-400/[0.06]",
+      iconSurface: "bg-rose-100 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300",
+    },
+  ];
   const count = (type: string) =>
     documents.data ? String(all.filter((d) => d.type === type).length) : "—";
 
@@ -719,6 +754,133 @@ function Dashboard() {
           </div>
         </SectionCard>
       </div>
+
+      <SectionCard
+        title="Invoice payment status"
+        className="relative overflow-hidden rounded-3xl border-border/70 shadow-xl shadow-slate-900/5"
+        actions={
+          <Button asChild variant="outline" size="sm" className="gap-1.5 rounded-xl">
+            <Link to="/profit-loss">
+              View Profit &amp; Loss
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        }
+      >
+        <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-primary/[0.04] blur-3xl" />
+        <div className="relative mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/15 bg-gradient-to-r from-primary/[0.1] via-primary/[0.04] to-card px-4 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary shadow-sm">
+              <Activity className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-navy">Receivables at a glance</p>
+              <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                Unpaid invoices stay yellow as Processing for the first 29 days, then turn red on
+                day 30.
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-amber-300/70 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
+            <span className="size-2 rounded-full bg-amber-500" />
+            30-day aging rule
+          </span>
+        </div>
+        {profitLossRecords.isPending ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Loading invoice payment statuses…
+          </p>
+        ) : profitLossRecords.isError ? (
+          <p role="alert" className="py-8 text-center text-sm text-destructive">
+            {profitLossRecords.error.message}
+          </p>
+        ) : paymentSummary.total === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            No Profit &amp; Loss invoices to analyze yet.
+          </p>
+        ) : (
+          <div className="grid items-center gap-4 sm:grid-cols-[minmax(220px,0.8fr)_minmax(260px,1.2fr)]">
+            <div className="relative mx-auto h-64 w-full max-w-xs rounded-3xl border border-border/60 bg-gradient-to-br from-card via-card to-slate-50/80 p-2 shadow-inner dark:to-slate-900/30">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={paymentChart}
+                    dataKey="value"
+                    nameKey="label"
+                    innerRadius="68%"
+                    outerRadius="92%"
+                    paddingAngle={2}
+                    stroke="none"
+                  >
+                    {paymentChart.map((entry) => (
+                      <Cell key={entry.key} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value, name) => [`${value} invoice${value === 1 ? "" : "s"}`, name]}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="font-display text-3xl font-semibold text-navy">
+                  {paymentSummary.total}
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  {paymentSummary.total === 1 ? "Invoice" : "Invoices"}
+                </span>
+              </div>
+            </div>
+            <div className="grid gap-3">
+              {paymentChart.map((item) => {
+                const share =
+                  paymentSummary.total > 0
+                    ? Math.round((item.value / paymentSummary.total) * 100)
+                    : 0;
+
+                return (
+                  <div
+                    key={item.key}
+                    className={`rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${item.surface}`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`grid size-10 shrink-0 place-items-center rounded-xl ${item.iconSurface}`}
+                        >
+                          <span
+                            className="size-2.5 rounded-full"
+                            style={{ backgroundColor: item.color }}
+                          />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-navy">
+                            {item.label}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            {item.detail}
+                          </span>
+                        </span>
+                      </div>
+                      <span className="font-display text-2xl font-semibold tabular-nums text-navy">
+                        {item.value}
+                      </span>
+                    </div>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-background/80">
+                      <div
+                        className="h-full rounded-full transition-[width] duration-500"
+                        style={{ backgroundColor: item.color, width: `${share}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-right text-[11px] font-medium text-muted-foreground">
+                      {share}% of invoices
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </SectionCard>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <SectionCard

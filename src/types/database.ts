@@ -119,6 +119,7 @@ export interface Database {
         Row: {
           id: string;
           company_id: string;
+          payment_status: "paid" | "unpaid" | "processing";
           linked_invoice_id: string | null;
           customer_name: string;
           customer_trn: string;
@@ -133,10 +134,12 @@ export interface Database {
           margin_percentage: number;
           created_at: string;
           updated_at: string;
+          newly_added_at: string | null;
         };
         Insert: {
           id?: string;
           company_id?: string;
+          payment_status?: "paid" | "unpaid" | "processing";
           linked_invoice_id?: string | null;
           customer_name: string;
           customer_trn?: string;
@@ -151,6 +154,7 @@ export interface Database {
           margin_percentage?: number;
           created_at?: string;
           updated_at?: string;
+          newly_added_at?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["profit_loss_records"]["Insert"]>;
         Relationships: [
@@ -298,6 +302,13 @@ export interface Database {
       save_profit_loss_record: {
         Args: { p_record: Json; p_cost_items: Json };
         Returns: string;
+      };
+      update_profit_loss_payment_status: {
+        Args: {
+          p_record_id: string;
+          p_payment_status: "paid" | "unpaid" | "processing";
+        };
+        Returns: undefined;
       };
       list_profit_loss_invoice_sources: {
         Args: { p_limit: number; p_offset: number };

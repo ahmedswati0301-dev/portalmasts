@@ -186,6 +186,7 @@ export interface ProfitLossCostItem {
 
 export interface ProfitLossRecord {
   id: string;
+  paymentStatus: ProfitLossPaymentStatus;
   customerName: string;
   customerTrn: string;
   invoiceNumber: string;
@@ -201,7 +202,11 @@ export interface ProfitLossRecord {
   marginPercentage: number;
   createdAt: string;
   updatedAt: string;
+  newlyAddedAt: string | null;
 }
+
+export const PROFIT_LOSS_PAYMENT_STATUSES = ["paid", "unpaid", "processing"] as const;
+export type ProfitLossPaymentStatus = (typeof PROFIT_LOSS_PAYMENT_STATUSES)[number];
 
 export interface ProfitLossInvoiceSource {
   id: string;
@@ -216,6 +221,7 @@ export interface ProfitLossInvoiceSource {
 
 export interface ProfitLossRecordDraft {
   id?: string;
+  paymentStatus?: ProfitLossPaymentStatus;
   customerName: string;
   customerTrn: string;
   invoiceNumber: string;

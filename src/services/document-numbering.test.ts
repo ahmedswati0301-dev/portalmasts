@@ -9,48 +9,44 @@ import {
 } from "./document-numbering";
 
 describe("document numbering", () => {
-  it("uses the locked document code, Roman month, two-digit year, and four-digit serial", () => {
-    expect(formatDocumentNumber("tax_invoice", "2026-12-02", 1)).toBe("MASTS-INV-XII-26-0001");
-    expect(formatDocumentNumber("quotation", "2026-12-02", "42")).toBe("MASTS-QT-XII-26-0042");
-    expect(formatDocumentNumber("delivery_note", "2026-11-02", 1)).toBe("MASTS-DN-XI-26-0001");
+  it("uses the locked document code, two-digit year, and five-digit serial", () => {
+    expect(formatDocumentNumber("tax_invoice", "2026-12-02", 1)).toBe("MASTS-INV-26-00001");
+    expect(formatDocumentNumber("quotation", "2026-12-02", "42")).toBe("MASTS-QT-26-00042");
+    expect(formatDocumentNumber("delivery_note", "2026-11-02", 1)).toBe("MASTS-DN-26-00001");
   });
 
-  it("changes month and year while retaining the serial", () => {
-    const serial = documentSerial("MASTS-INV-XII-26-0007");
+  it("changes the year while retaining the serial", () => {
+    const serial = documentSerial("MASTS-INV-26-00007");
     expect(formatDocumentNumber("tax_invoice", "2027-01-03", serial ?? 0)).toBe(
-      "MASTS-INV-I-27-0007",
+      "MASTS-INV-27-00007",
     );
-    expect(updateDocumentNumberDate("tax_invoice", "MASTS-INV-XII-26-0007", "2027-01-03")).toBe(
-      "MASTS-INV-I-27-0007",
+    expect(updateDocumentNumberDate("tax_invoice", "MASTS-INV-26-00007", "2027-01-03")).toBe(
+      "MASTS-INV-27-00007",
     );
-    expect(documentNumberPrefix("quotation", "2026-01-01")).toBe("MASTS-QT-I-26-");
+    expect(documentNumberPrefix("quotation", "2026-01-01")).toBe("MASTS-QT-26-");
   });
 
-  it("continues the serial regardless of the previous month or year", () => {
+  it("continues the serial regardless of the previous year", () => {
     expect(
-      nextDocumentNumber("quotation", "2027-01-01", [
-        "MASTS-QT-XII-26-0008",
-        "MASTS-QT-I-27-0003",
-      ]),
-    ).toBe("MASTS-QT-I-27-0009");
+      nextDocumentNumber("quotation", "2027-01-01", ["MASTS-QT-26-00008", "MASTS-QT-27-00003"]),
+    ).toBe("MASTS-QT-27-00009");
   });
 
   it("recognizes only numbers matching the current document date", () => {
+    expect(isDocumentNumberForDate("tax_invoice", "2026-12-02", "MASTS-INV-26-00001")).toBe(true);
+    expect(isDocumentNumberForDate("tax_invoice", "2027-01-02", "MASTS-INV-26-00001")).toBe(false);
+    expect(documentSerial("INV-AGT-00003")).toBe(3);
+    expect(documentSerial("MASTS-DN-26-00000")).toBeNull();
     expect(isDocumentNumberForDate("tax_invoice", "2026-12-02", "MASTS-INV-XII-26-0001")).toBe(
-      true,
-    );
-    expect(isDocumentNumberForDate("tax_invoice", "2027-01-02", "MASTS-INV-XII-26-0001")).toBe(
       false,
     );
-    expect(documentSerial("INV-AGT-00003")).toBe(3);
-    expect(documentSerial("MASTS-DN-XI-26-0000")).toBeNull();
   });
 
-  it("rejects serials outside the fixed four-digit range", () => {
+  it("rejects serials outside the fixed five-digit range", () => {
     expect(() => formatDocumentNumber("delivery_note", "2026-11-02", 0)).toThrow(
-      "The document serial must be between 0001 and 9999.",
+      "The document serial must be between 00001 and 99999.",
     );
-    expect(() => nextDocumentNumber("tax_invoice", "2026-12-02", ["INV-AGT-09999"])).toThrow(
+    expect(() => nextDocumentNumber("tax_invoice", "2026-12-02", ["INV-AGT-99999"])).toThrow(
       "serial range is exhausted",
     );
   });

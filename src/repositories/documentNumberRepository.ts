@@ -2,6 +2,7 @@ import {
   assertInvoiceDatabaseOperationsEnabled,
   getSupabaseClient,
 } from "@/lib/supabase";
+import { isDocumentNumberForDate } from "@/services/document-numbering";
 import type { DocType } from "@/types";
 import type { Database } from "@/types/database";
 
@@ -22,5 +23,10 @@ export async function reserveDocumentNumber(
   const { data, error } = await client.rpc("reserve_document_number", args);
   if (error) throw error;
   if (!data) throw new Error("Supabase did not return a reserved document number.");
+  if (!isDocumentNumberForDate(args.p_doc_type, args.p_document_date, data)) {
+    throw new Error(
+      "Supabase returned an outdated document number. Apply the five-digit numbering migration before saving.",
+    );
+  }
   return data;
 }

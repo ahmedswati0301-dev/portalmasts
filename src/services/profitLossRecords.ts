@@ -1,17 +1,35 @@
-import { round2 } from "@/services/calc";
+import { round2, todayIso } from "@/services/calc";
 import {
   deleteProfitLossRow,
   getProfitLossRow,
   listProfitLossInvoiceSourceRows,
   listProfitLossRows,
   saveProfitLossRow,
+  updateProfitLossPaymentStatusRow,
 } from "@/repositories/profitLossRepository";
 import type { ProfitLossStore } from "@/services/storage/types";
-import type { ProfitLossInvoiceSource, ProfitLossRecord, ProfitLossRecordDraft } from "@/types";
-import { cachedSessionQuery, clearSessionCache } from "@/services/storage/session-cache";
+import type {
+  ProfitLossInvoiceSource,
+  ProfitLossPaymentStatus,
+  ProfitLossRecord,
+  ProfitLossRecordDraft,
+} from "@/types";
+import {
+  cachedSessionQuery,
+  cachedSessionQueryForDay,
+  clearSessionCache,
+  updateSessionCacheForDay,
+} from "@/services/storage/session-cache";
 
 function roundPercentage(value: number) {
   return (Math.sign(value) * Math.round((Math.abs(value) + Number.EPSILON) * 100)) / 100;
+}
+
+const newlyAddedBadgeWindowMs = 7 * 24 * 60 * 60 * 1000;
+
+export function isProfitLossRecordNewlyAdded(newlyAddedAt: string | null, now = Date.now()) {
+  const addedAt = Date.parse(newlyAddedAt ?? "");
+  return Number.isFinite(addedAt) && addedAt <= now && now - addedAt <= newlyAddedBadgeWindowMs;
 }
 
 export function calculateProfitLoss(invoiceAmount: number, costs: number[]) {
@@ -40,7 +58,28 @@ function validateDraft(draft: ProfitLossRecordDraft) {
 }
 
 export async function listProfitLossRecords(): Promise<ProfitLossRecord[]> {
-  return cachedSessionQuery("profit-loss", "records", () => listProfitLossRows());
+  return cachedSessionQueryForDay("profit-loss", "records-v2", () => listProfitLossRows());
+}
+
+export function summarizeProfitLossPaymentStatuses(
+  records: ProfitLossRecord[],
+  today = todayIso(),
+) {
+  const todayTime = Date.parse(`${today}T00:00:00.000Z`);
+  const overdueCutoff = todayTime - 30 * 24 * 60 * 60 * 1000;
+  const summary = { paid: 0, processing: 0, overdue: 0, total: records.length };
+
+  for (const record of records) {
+    if (record.paymentStatus === "paid") {
+      summary.paid += 1;
+    } else {
+      const invoiceTime = Date.parse(`${record.invoiceDate}T00:00:00.000Z`);
+      if (Number.isFinite(invoiceTime) && invoiceTime <= overdueCutoff) summary.overdue += 1;
+      else summary.processing += 1;
+    }
+  }
+
+  return summary;
 }
 
 export async function getProfitLossRecord(id: string): Promise<ProfitLossRecord | null> {
@@ -59,6 +98,7 @@ export async function saveProfitLossRecord(
   validateDraft(draft);
   const savedId = await saveProfitLossRow({
     ...draft,
+    paymentStatus: draft.paymentStatus ?? "unpaid",
     invoiceAmount: round2(draft.invoiceAmount),
     costItems: draft.costItems.map((item) => ({ ...item, amount: round2(item.amount) })),
   });
@@ -75,6 +115,19 @@ export async function saveProfitLossRecord(
   return saved;
 }
 
+export async function updateProfitLossPaymentStatus(
+  record: ProfitLossRecord,
+  status: ProfitLossPaymentStatus,
+): Promise<void> {
+  await updateProfitLossPaymentStatusRow(record, status);
+  await updateSessionCacheForDay<ProfitLossRecord[]>("profit-loss", "records-v2", (records) =>
+    records.map((cachedRecord) =>
+      cachedRecord.id === record.id ? { ...cachedRecord, paymentStatus: status } : cachedRecord,
+    ),
+  );
+  await clearSessionCache("profit-loss-record");
+}
+
 export async function deleteProfitLossRecord(id: string): Promise<void> {
   await deleteProfitLossRow(id);
   await clearSessionCache("profit-loss");
@@ -89,6 +142,7 @@ export const supabaseProfitLossStore: ProfitLossStore = {
   upsert: (record) =>
     saveProfitLossRecord({
       id: record.id,
+      paymentStatus: record.paymentStatus,
       customerName: record.customerName,
       customerTrn: record.customerTrn,
       invoiceNumber: record.invoiceNumber,
@@ -103,6 +157,7 @@ export const supabaseProfitLossStore: ProfitLossStore = {
       })),
     }),
   save: saveProfitLossRecord,
+  updatePaymentStatus: updateProfitLossPaymentStatus,
   remove: deleteProfitLossRecord,
   listInvoiceSources: listProfitLossInvoiceSources,
 };

@@ -50,7 +50,7 @@ export function combineFinancialEntries(
 
 /** Combines finalized invoice PDFs with standalone internal P&L entries, without linked duplicates. */
 export async function listFinancialEntries(): Promise<FinancialInvoice[]> {
-  return cachedSessionQuery("financials", "combined", async () => {
+  return cachedSessionQuery("financials", "combined-v2", async () => {
     const [invoices, records] = await Promise.all([
       listInvoices({ status: "finalized" }),
       listProfitLossRecords(),

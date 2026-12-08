@@ -68,7 +68,7 @@ export function DocumentForm({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [serialDraft, setSerialDraft] = useState(() => {
     const serial = documentSerial(doc.number);
-    return serial === null ? "" : String(serial).padStart(4, "0");
+    return serial === null ? "" : String(serial).padStart(5, "0");
   });
   const priced = doc.type !== "delivery_note";
   const isInvoice = doc.type === "tax_invoice";
@@ -95,13 +95,13 @@ export function DocumentForm({
 
   useEffect(() => {
     const serial = documentSerial(doc.number);
-    setSerialDraft(serial === null ? "" : String(serial).padStart(4, "0"));
+    setSerialDraft(serial === null ? "" : String(serial).padStart(5, "0"));
   }, [doc.id, doc.updatedAt]);
 
   const changeSerial = (value: string) => {
-    const digits = value.replace(/\D/g, "").slice(0, 4);
+    const digits = value.replace(/\D/g, "").slice(0, 5);
     setSerialDraft(digits);
-    if (digits.length === 4 && Number(digits) > 0) {
+    if (digits.length === 5 && Number(digits) > 0) {
       onChange({ number: formatDocumentNumber(doc.type, doc.date, digits) });
       onManualSerialChange?.();
     }
@@ -109,18 +109,22 @@ export function DocumentForm({
 
   const commitSerial = () => {
     if (!serialDraft || Number(serialDraft) < 1) {
-      setSerialDraft(currentSerial === null ? "" : String(currentSerial).padStart(4, "0"));
+      setSerialDraft(currentSerial === null ? "" : String(currentSerial).padStart(5, "0"));
+      return;
+    }
+    if (Number(serialDraft) === currentSerial) {
+      setSerialDraft(String(currentSerial).padStart(5, "0"));
       return;
     }
     try {
       const number = formatDocumentNumber(doc.type, doc.date, serialDraft);
-      setSerialDraft(String(Number(serialDraft)).padStart(4, "0"));
+      setSerialDraft(String(Number(serialDraft)).padStart(5, "0"));
       if (number !== doc.number) {
         onChange({ number });
         onManualSerialChange?.();
       }
     } catch {
-      setSerialDraft(currentSerial === null ? "" : String(currentSerial).padStart(4, "0"));
+      setSerialDraft(currentSerial === null ? "" : String(currentSerial).padStart(5, "0"));
     }
   };
 
@@ -131,7 +135,11 @@ export function DocumentForm({
           <Field
             label={NUMBER_LABEL[doc.type]}
             htmlFor="doc-number"
-            hint={saveUnavailable ? "Temporary number — verify it before issuing the PDF." : "The format is fixed; only the four serial digits can be edited."}
+            hint={
+              saveUnavailable
+                ? "Temporary number — verify it before issuing the PDF."
+                : "The format is fixed; only the five serial digits can be edited."
+            }
           >
             <div className="flex items-center gap-2">
               <span className="shrink-0 rounded-md border border-input bg-muted px-2 py-2 font-mono text-xs text-muted-foreground">
@@ -141,7 +149,7 @@ export function DocumentForm({
                 id="doc-number"
                 aria-label={`${NUMBER_LABEL[doc.type]} serial digits`}
                 inputMode="numeric"
-                maxLength={4}
+                maxLength={5}
                 value={serialDraft}
                 onChange={(e) => changeSerial(e.target.value)}
                 onBlur={commitSerial}
@@ -150,7 +158,8 @@ export function DocumentForm({
             </div>
             {!numberMatchesDate && isSaved && (
               <p className="mt-1 text-xs text-muted-foreground">
-                Saved historical number: {doc.number}. It is preserved until its date or serial is changed.
+                Saved historical number: {doc.number}. It is preserved until its date or serial is
+                changed.
               </p>
             )}
           </Field>

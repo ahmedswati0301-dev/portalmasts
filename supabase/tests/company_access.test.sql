@@ -95,6 +95,12 @@ BEGIN
      OR NOT pg_catalog.has_table_privilege(
        'authenticated', 'public.profit_loss_records', 'SELECT'
      )
+     OR NOT pg_catalog.has_column_privilege(
+       'authenticated', 'public.profit_loss_records', 'payment_status', 'UPDATE'
+     )
+     OR pg_catalog.has_column_privilege(
+       'anon', 'public.profit_loss_records', 'payment_status', 'UPDATE'
+     )
      OR NOT pg_catalog.has_table_privilege(
        'authenticated', 'public.profit_loss_cost_items', 'SELECT'
      )
@@ -122,6 +128,12 @@ BEGIN
      OR pg_catalog.has_function_privilege(
        'anon', 'public.save_profit_loss_record(jsonb,jsonb)', 'EXECUTE'
      )
+     OR NOT pg_catalog.has_function_privilege(
+       'authenticated', 'public.update_profit_loss_payment_status(uuid,text)', 'EXECUTE'
+     )
+     OR pg_catalog.has_function_privilege(
+       'anon', 'public.update_profit_loss_payment_status(uuid,text)', 'EXECUTE'
+     )
      OR pg_catalog.has_function_privilege(
        'anon', 'public.list_profit_loss_invoice_sources(integer,integer)', 'EXECUTE'
      ) THEN
@@ -133,6 +145,22 @@ BEGIN
       AND column_name = 'customer_trn' AND is_nullable = 'NO'
   ) THEN
     RAISE EXCEPTION 'Profit & Loss customer_trn is missing or nullable.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'profit_loss_records'
+      AND column_name = 'payment_status' AND is_nullable = 'NO'
+      AND column_default LIKE '%unpaid%'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.profit_loss_records'::pg_catalog.regclass
+      AND contype = 'c'
+      AND conname = 'profit_loss_records_payment_status_check'
+      AND pg_catalog.pg_get_constraintdef(oid) LIKE '%paid%'
+      AND pg_catalog.pg_get_constraintdef(oid) LIKE '%unpaid%'
+      AND pg_catalog.pg_get_constraintdef(oid) LIKE '%processing%'
+  ) THEN
+    RAISE EXCEPTION 'Profit & Loss payment status defaults or allowed values are invalid.';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_indexes
@@ -559,7 +587,8 @@ BEGIN
       'invoice_number', 'AUTHZ-PL-MANUAL',
       'po_number', 'PO-MANUAL',
       'invoice_date', CURRENT_DATE,
-      'invoice_amount', 150
+      'invoice_amount', 150,
+      'payment_status', 'processing'
     ),
     pg_catalog.jsonb_build_array(
       pg_catalog.jsonb_build_object('label', 'Materials', 'amount', 100)
@@ -585,14 +614,24 @@ BEGIN
       AND cost_vat = 5
       AND total_cost = 105
       AND profit_loss = 45
+      AND payment_status = 'processing'
   ) OR NOT EXISTS (
     SELECT 1 FROM public.profit_loss_records
     WHERE id = v_linked_record_id
       AND linked_invoice_id = v_invoice_id
       AND invoice_number = 'AUTHZ-TEST-COMPANY-SHARED'
       AND customer_trn = '100073868000003'
+      AND payment_status = 'unpaid'
   ) THEN
     RAISE EXCEPTION 'Manual or invoice-linked Profit & Loss save did not preserve the contract.';
+  END IF;
+
+  PERFORM public.update_profit_loss_payment_status(v_manual_record_id, 'paid');
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profit_loss_records
+    WHERE id = v_manual_record_id AND payment_status = 'paid'
+  ) THEN
+    RAISE EXCEPTION 'An approved member could not update a Profit & Loss payment status.';
   END IF;
 
   v_denied_duplicate := false;

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Eye, FilePlus2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Eye, FilePlus2, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, Field, SectionCard } from "@/components/common/ui";
 import {
@@ -23,14 +24,29 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   useDeleteProfitLossRecord,
   useProfitLossInvoiceSources,
   useProfitLossRecords,
   useSaveProfitLossRecord,
+  useUpdateProfitLossPaymentStatus,
 } from "@/hooks/use-data";
-import { calculateProfitLoss } from "@/services/profitLossRecords";
+import { calculateProfitLoss, isProfitLossRecordNewlyAdded } from "@/services/profitLossRecords";
+import { clearSessionCache } from "@/services/storage/session-cache";
 import { formatLongDate, formatMoney, todayIso } from "@/services/calc";
-import type { ProfitLossInvoiceSource, ProfitLossRecord, ProfitLossRecordDraft } from "@/types";
+import {
+  PROFIT_LOSS_PAYMENT_STATUSES,
+  type ProfitLossInvoiceSource,
+  type ProfitLossPaymentStatus,
+  type ProfitLossRecord,
+  type ProfitLossRecordDraft,
+} from "@/types";
 
 type CostDraft = {
   key: string;
@@ -43,12 +59,30 @@ type EditorDraft = Omit<ProfitLossRecordDraft, "invoiceAmount" | "costItems"> & 
   costItems: CostDraft[];
 };
 
+function isProfitLossPaymentStatus(value: string): value is ProfitLossPaymentStatus {
+  return PROFIT_LOSS_PAYMENT_STATUSES.some((status) => status === value);
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    return error.message;
+  }
+  return fallback;
+}
+
 function newCostDraft(index: number): CostDraft {
   return { key: crypto.randomUUID(), label: `Cost ${index + 1}`, amount: "" };
 }
 
 function emptyDraft(source?: ProfitLossInvoiceSource): EditorDraft {
   return {
+    paymentStatus: "unpaid",
     customerName: source?.customerName ?? "",
     customerTrn: source?.customerTrn ?? "",
     invoiceNumber: source?.invoiceNumber ?? "",
@@ -63,6 +97,7 @@ function emptyDraft(source?: ProfitLossInvoiceSource): EditorDraft {
 function draftFromRecord(record: ProfitLossRecord): EditorDraft {
   return {
     id: record.id,
+    paymentStatus: record.paymentStatus,
     customerName: record.customerName,
     customerTrn: record.customerTrn,
     invoiceNumber: record.invoiceNumber,
@@ -123,8 +158,10 @@ function previewAmount(value: string) {
 }
 
 export function ProfitLossRecords() {
+  const queryClient = useQueryClient();
   const records = useProfitLossRecords();
   const save = useSaveProfitLossRecord();
+  const updatePaymentStatus = useUpdateProfitLossPaymentStatus();
   const remove = useDeleteProfitLossRecord();
   const [editorOpen, setEditorOpen] = useState(false);
   const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
@@ -179,11 +216,35 @@ export function ProfitLossRecords() {
           toast.success(draft.id ? "Profit & Loss record updated." : "Profit & Loss record saved.");
           setEditorOpen(false);
         },
-        onError: (error) =>
-          toast.error(error instanceof Error ? error.message : "The record could not be saved."),
+        onError: (error) => toast.error(getErrorMessage(error, "The record could not be saved.")),
       });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Check the entered amounts.");
+      toast.error(getErrorMessage(error, "Check the entered amounts."));
+    }
+  };
+
+  const handlePaymentStatusChange = (
+    record: ProfitLossRecord,
+    paymentStatus: ProfitLossPaymentStatus,
+  ) => {
+    updatePaymentStatus.mutate(
+      { record, status: paymentStatus },
+      {
+        onError: (error) =>
+          toast.error(getErrorMessage(error, "The payment status could not be updated.")),
+      },
+    );
+  };
+
+  const refreshRecords = async () => {
+    try {
+      await Promise.all([clearSessionCache("profit-loss"), clearSessionCache("financials")]);
+      const result = await records.refetch();
+      if (result.error) throw result.error;
+      await queryClient.invalidateQueries({ queryKey: ["financials"] });
+      toast.success("Profit & Loss records refreshed.");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Profit & Loss records could not be refreshed."));
     }
   };
 
@@ -197,6 +258,16 @@ export function ProfitLossRecords() {
         title="Internal Profit & Loss Records"
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void refreshRecords()}
+              disabled={records.isFetching}
+            >
+              <RefreshCw className={records.isFetching ? "animate-spin" : ""} />
+              Refresh
+            </Button>
             <Button type="button" onClick={openNewRecord}>
               <Plus /> Add Record
             </Button>
@@ -226,11 +297,12 @@ export function ProfitLossRecords() {
           <EmptyState>No internal Profit & Loss records yet.</EmptyState>
         ) : (
           <div className="app-table-scroll overflow-x-auto">
-            <table className="w-full min-w-[1060px] text-sm">
+            <table className="w-full min-w-[1160px] text-sm">
               <thead className="bg-navy text-left text-navy-foreground">
                 <tr>
                   {[
                     "Invoice",
+                    "Status",
                     "Date",
                     "Customer",
                     "PO No.",
@@ -254,7 +326,42 @@ export function ProfitLossRecords() {
               <tbody>
                 {records.data.map((record) => (
                   <tr key={record.id} className="border-b border-border">
-                    <td className="px-3 py-2.5 font-semibold text-navy">{record.invoiceNumber}</td>
+                    <td className="px-3 py-2.5 font-semibold text-navy">
+                      <div className="flex items-center gap-2">
+                        <span>{record.invoiceNumber}</span>
+                        {isProfitLossRecordNewlyAdded(record.newlyAddedAt) && (
+                          <span
+                            aria-label="Newly added"
+                            title="Added within the last 7 days"
+                            className="inline-flex shrink-0 items-center rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold uppercase leading-3 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+                          >
+                            New
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <Select
+                        value={record.paymentStatus}
+                        onValueChange={(value) => {
+                          if (isProfitLossPaymentStatus(value))
+                            handlePaymentStatusChange(record, value);
+                        }}
+                        disabled={updatePaymentStatus.isPending}
+                      >
+                        <SelectTrigger
+                          className="h-8 min-w-32"
+                          aria-label={`Payment status for ${record.invoiceNumber}`}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="paid">Paid</SelectItem>
+                          <SelectItem value="unpaid">Unpaid</SelectItem>
+                          <SelectItem value="processing">Processing</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
                       {formatLongDate(record.invoiceDate)}
                     </td>
@@ -397,6 +504,28 @@ export function ProfitLossRecords() {
           </DialogHeader>
           <form onSubmit={handleSave} className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Payment Status" htmlFor="pnl-payment-status">
+                <Select
+                  value={draft.paymentStatus ?? "unpaid"}
+                  onValueChange={(value) => {
+                    if (isProfitLossPaymentStatus(value)) {
+                      setDraft((current) => ({
+                        ...current,
+                        paymentStatus: value,
+                      }));
+                    }
+                  }}
+                >
+                  <SelectTrigger id="pnl-payment-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="paid">Paid</SelectItem>
+                    <SelectItem value="unpaid">Unpaid</SelectItem>
+                    <SelectItem value="processing">Processing</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
               <Field label="Customer Name" htmlFor="pnl-customer">
                 <Input
                   id="pnl-customer"
@@ -596,6 +725,10 @@ export function ProfitLossRecords() {
                   ["Customer", viewing.customerName],
                   ["Customer TRN", viewing.customerTrn || "—"],
                   ["Invoice Number", viewing.invoiceNumber],
+                  [
+                    "Payment Status",
+                    viewing.paymentStatus.charAt(0).toUpperCase() + viewing.paymentStatus.slice(1),
+                  ],
                   ["PO Number", viewing.poNumber || "—"],
                   ["Invoice Date", formatLongDate(viewing.invoiceDate)],
                   ["Invoice Amount", formatMoney(viewing.invoiceAmount, "AED")],
@@ -665,9 +798,7 @@ export function ProfitLossRecords() {
                     setDeleting(null);
                   },
                   onError: (error) =>
-                    toast.error(
-                      error instanceof Error ? error.message : "The record could not be deleted.",
-                    ),
+                    toast.error(getErrorMessage(error, "The record could not be deleted.")),
                 });
               }}
             >

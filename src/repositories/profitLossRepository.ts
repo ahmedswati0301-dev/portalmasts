@@ -4,6 +4,7 @@ import type { Json } from "@/types/database";
 import type {
   ProfitLossCostItem,
   ProfitLossInvoiceSource,
+  ProfitLossPaymentStatus,
   ProfitLossRecord,
   ProfitLossRecordDraft,
 } from "@/types";
@@ -27,6 +28,7 @@ async function requireApprovedMember() {
 function mapRecord(row: ProfitLossRow, costs: ProfitLossCostRow[]): ProfitLossRecord {
   return {
     id: row.id,
+    paymentStatus: row.payment_status,
     customerName: row.customer_name,
     customerTrn: row.customer_trn,
     invoiceNumber: row.invoice_number,
@@ -42,6 +44,7 @@ function mapRecord(row: ProfitLossRow, costs: ProfitLossCostRow[]): ProfitLossRe
     marginPercentage: Number(row.margin_percentage),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    newlyAddedAt: row.newly_added_at,
   };
 }
 
@@ -146,6 +149,7 @@ export async function saveProfitLossRow(draft: ProfitLossRecordDraft): Promise<s
   await requireApprovedMember();
   const record: Json = {
     ...(draft.id ? { id: draft.id } : {}),
+    payment_status: draft.paymentStatus ?? "unpaid",
     customer_name: draft.customerName.trim(),
     customer_trn: draft.customerTrn.trim(),
     invoice_number: draft.invoiceNumber.trim(),
@@ -172,6 +176,28 @@ export async function saveProfitLossRow(draft: ProfitLossRecordDraft): Promise<s
     throw error;
   }
   return data;
+}
+
+export async function updateProfitLossPaymentStatusRow(
+  record: ProfitLossRecord,
+  status: ProfitLossPaymentStatus,
+): Promise<void> {
+  await saveProfitLossRow({
+    id: record.id,
+    paymentStatus: status,
+    customerName: record.customerName,
+    customerTrn: record.customerTrn,
+    invoiceNumber: record.invoiceNumber,
+    poNumber: record.poNumber,
+    invoiceDate: record.invoiceDate,
+    invoiceAmount: record.invoiceAmount,
+    linkedInvoiceId: record.linkedInvoiceId,
+    costItems: record.costItems.map(({ label, amount, sourceInvoiceItemId }) => ({
+      label,
+      amount,
+      ...(sourceInvoiceItemId !== undefined ? { sourceInvoiceItemId } : {}),
+    })),
+  });
 }
 
 export async function deleteProfitLossRow(id: string): Promise<void> {

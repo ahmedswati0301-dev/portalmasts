@@ -15,6 +15,8 @@ import type {
   DocumentDraft,
   DocumentRecord,
   ProfileSettings,
+  ProfitLossPaymentStatus,
+  ProfitLossRecord,
   ProfitLossRecordDraft,
   SupplierRecord,
   TeamMember,
@@ -38,6 +40,12 @@ const keys = {
   profitLossRecords: ["profit-loss-records"] as const,
   profitLossInvoiceSources: ["profit-loss-invoice-sources"] as const,
 };
+
+function millisecondsUntilNextLocalDay() {
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  return Math.max(0, midnight.getTime() - Date.now());
+}
 
 export const useSettings = () =>
   useQuery({ queryKey: keys.settings, queryFn: () => storage.settings.read() });
@@ -65,6 +73,7 @@ export const useProfitLossRecords = () =>
   useQuery({
     queryKey: keys.profitLossRecords,
     queryFn: () => storage.profitLossRecords.list(),
+    staleTime: millisecondsUntilNextLocalDay(),
   });
 
 export const useProfitLossInvoiceSources = (enabled = true) =>
@@ -170,6 +179,22 @@ export function useSaveProfitLossRecord() {
         client.invalidateQueries({ queryKey: keys.profitLossRecords }),
         client.invalidateQueries({ queryKey: keys.profitLossInvoiceSources }),
       ]);
+    },
+  });
+}
+
+export function useUpdateProfitLossPaymentStatus() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      record,
+      status,
+    }: {
+      record: ProfitLossRecord;
+      status: ProfitLossPaymentStatus;
+    }) => storage.profitLossRecords.updatePaymentStatus(record, status),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: keys.profitLossRecords });
     },
   });
 }

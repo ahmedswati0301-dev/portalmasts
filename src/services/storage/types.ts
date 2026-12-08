@@ -1,4 +1,9 @@
-import type { ProfitLossInvoiceSource, ProfitLossRecord, ProfitLossRecordDraft } from "@/types";
+import type {
+  ProfitLossInvoiceSource,
+  ProfitLossPaymentStatus,
+  ProfitLossRecord,
+  ProfitLossRecordDraft,
+} from "@/types";
 
 /**
  * Storage contracts. The UI and services only ever talk to these interfaces, so swapping
@@ -25,5 +30,6 @@ export interface SingletonStore<T> {
 
 export interface ProfitLossStore extends CollectionStore<ProfitLossRecord> {
   save(draft: ProfitLossRecordDraft): Promise<ProfitLossRecord>;
+  updatePaymentStatus(record: ProfitLossRecord, status: ProfitLossPaymentStatus): Promise<void>;
   listInvoiceSources(): Promise<ProfitLossInvoiceSource[]>;
 }
