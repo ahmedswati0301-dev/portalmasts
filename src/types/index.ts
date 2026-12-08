@@ -185,6 +185,20 @@ export interface AppNotification {
   read: boolean;
   documentType?: DocType;
   documentId?: string;
+  taskId?: string;
+}
+
+export interface DailyTaskNotification {
+  id: string;
+  companyId: string;
+  recipientId: string;
+  taskId: string | null;
+  taskTitle: string;
+  taskDate: string;
+  createdBy: string | null;
+  createdByName: string;
+  createdAt: string;
+  readAt: string | null;
 }
 
 /** One row of the Profit & Loss ledger. */

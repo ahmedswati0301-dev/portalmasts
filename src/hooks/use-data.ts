@@ -8,6 +8,10 @@ import {
 import { countInvoices, listInvoices } from "@/services/invoiceService";
 import { listFinancialEntries } from "@/services/profitLossService";
 import { listCompanyUsers } from "@/services/auth";
+import {
+  DAILY_TASK_NOTIFICATION_ID_PREFIX,
+  toAppNotification,
+} from "@/services/dailyTaskNotifications";
 import { legacyTaxInvoiceStorage, storage } from "@/services/storage";
 import type {
   AppPreferences,
@@ -44,6 +48,11 @@ const keys = {
   profitLossInvoiceSources: ["profit-loss-invoice-sources"] as const,
   dailyTasks: ["daily-tasks"] as const,
 };
+
+export const DAILY_TASKS_QUERY_KEY = keys.dailyTasks;
+export const DAILY_TASK_NOTIFICATIONS_QUERY_KEY = ["daily-task-notifications"] as const;
+export const dailyTaskNotificationsQueryKey = (userId: string | undefined) =>
+  [...DAILY_TASK_NOTIFICATIONS_QUERY_KEY, userId ?? "signed-out"] as const;
 
 function millisecondsUntilNextLocalDay() {
   const midnight = new Date();
@@ -84,8 +93,16 @@ export const useDailyTasks = () =>
   useQuery({
     queryKey: keys.dailyTasks,
     queryFn: () => storage.dailyTasks.list(),
-    refetchInterval: 30_000,
     refetchOnWindowFocus: true,
+    staleTime: 5 * 60_000,
+  });
+
+export const useDailyTaskNotifications = (userId: string | undefined) =>
+  useQuery({
+    queryKey: dailyTaskNotificationsQueryKey(userId),
+    queryFn: async () => (await storage.dailyTaskNotifications.list()).map(toAppNotification),
+    enabled: Boolean(userId),
+    staleTime: 5 * 60_000,
   });
 
 export const useCompanyUsers = () =>
@@ -258,24 +275,52 @@ export function useMarkNotificationRead() {
   return useMutation({
     mutationFn: async ({ id, read }: { id: string; read: boolean }) => {
       const current = await storage.notifications.get(id);
-      if (current) await storage.notifications.upsert({ ...current, read });
+      if (current) {
+        await storage.notifications.upsert({ ...current, read });
+      } else if (id.startsWith(DAILY_TASK_NOTIFICATION_ID_PREFIX)) {
+        await storage.dailyTaskNotifications.markRead(
+          id.slice(DAILY_TASK_NOTIFICATION_ID_PREFIX.length),
+          read ? new Date().toISOString() : null,
+        );
+      }
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.notifications }),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.notifications }),
+        client.invalidateQueries({ queryKey: DAILY_TASK_NOTIFICATIONS_QUERY_KEY }),
+      ]);
+    },
   });
 }
 
 export function useMarkAllNotificationsRead() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (read: boolean) => {
+    mutationFn: async ({
+      read,
+      includeDailyTaskNotifications,
+    }: {
+      read: boolean;
+      includeDailyTaskNotifications: boolean;
+    }) => {
       const current = await storage.notifications.list();
-      await Promise.all(
+      const localUpdates = Promise.all(
         current
           .filter((entry) => entry.read !== read)
           .map((entry) => storage.notifications.upsert({ ...entry, read })),
       );
+      const taskUpdates =
+        read && includeDailyTaskNotifications
+          ? storage.dailyTaskNotifications.markAllRead(new Date().toISOString())
+          : Promise.resolve();
+      await Promise.all([localUpdates, taskUpdates]);
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.notifications }),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.notifications }),
+        client.invalidateQueries({ queryKey: DAILY_TASK_NOTIFICATIONS_QUERY_KEY }),
+      ]);
+    },
   });
 }
 

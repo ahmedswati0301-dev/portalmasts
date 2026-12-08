@@ -20,4 +20,10 @@ describe("App routing", () => {
 
     expect(router.matchRoutes("/login").at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("matches the statement of account page", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes("/statement-of-account").at(-1)?.routeId).not.toBe(rootRouteId);
+  });
 });

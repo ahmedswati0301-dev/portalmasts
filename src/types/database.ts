@@ -320,6 +320,63 @@ export interface Database {
           },
         ];
       };
+      daily_task_notifications: {
+        Row: {
+          id: string;
+          company_id: string;
+          recipient_id: string;
+          task_id: string | null;
+          task_title: string;
+          task_date: string;
+          created_by: string | null;
+          created_by_name: string;
+          created_at: string;
+          read_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          company_id: string;
+          recipient_id: string;
+          task_id?: string | null;
+          task_title: string;
+          task_date: string;
+          created_by?: string | null;
+          created_by_name: string;
+          created_at?: string;
+          read_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["daily_task_notifications"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "daily_task_notifications_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_task_notifications_recipient_id_fkey";
+            columns: ["recipient_id"];
+            isOneToOne: false;
+            referencedRelation: "document_studio_profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_task_notifications_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "daily_tasks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "daily_task_notifications_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "document_studio_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {

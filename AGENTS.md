@@ -11,7 +11,7 @@
 ## What Lovable manages
 
 Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
+
 connected, `send_message` asks Lovable to do it; otherwise ask the user to
 use the editor.
 

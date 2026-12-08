@@ -15,12 +15,25 @@ import type {
 } from "@/types";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { createLocalCollection, createLocalSingleton } from "./local";
-import type { CollectionStore, DailyTaskStore, ProfitLossStore, SingletonStore } from "./types";
+import type {
+  CollectionStore,
+  DailyTaskNotificationStore,
+  DailyTaskStore,
+  ProfitLossStore,
+  SingletonStore,
+} from "./types";
 import { supabaseInvoiceStore } from "@/services/invoiceService";
 import { supabaseProfitLossStore } from "@/services/profitLossRecords";
 import { supabaseDailyTaskStore } from "@/services/dailyTasks";
+import { supabaseDailyTaskNotificationStore } from "@/services/dailyTaskNotifications";
 
-export type { CollectionStore, DailyTaskStore, ProfitLossStore, SingletonStore } from "./types";
+export type {
+  CollectionStore,
+  DailyTaskNotificationStore,
+  DailyTaskStore,
+  ProfitLossStore,
+  SingletonStore,
+} from "./types";
 
 /**
  * The one place that decides where each kind of record lives.
@@ -39,6 +52,7 @@ export const storage: {
   drafts: CollectionStore<DocumentDraft>;
   versions: CollectionStore<DocumentVersion>;
   notifications: CollectionStore<AppNotification>;
+  dailyTaskNotifications: DailyTaskNotificationStore;
   profitLossRecords: ProfitLossStore;
   dailyTasks: DailyTaskStore;
 } = {
@@ -70,6 +84,7 @@ export const storage: {
   drafts: createLocalCollection<DocumentDraft>("ds.document-drafts"),
   versions: createLocalCollection<DocumentVersion>("ds.document-versions"),
   notifications: createLocalCollection<AppNotification>("ds.notifications"),
+  dailyTaskNotifications: supabaseDailyTaskNotificationStore,
   profitLossRecords: supabaseProfitLossStore,
   dailyTasks: supabaseDailyTaskStore,
 };

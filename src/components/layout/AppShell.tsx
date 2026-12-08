@@ -56,6 +56,7 @@ type NavPath =
   | "/quotation"
   | "/delivery-note"
   | "/tax-invoice"
+  | "/statement-of-account"
   | "/financial-reports"
   | "/exports"
   | "/history"
@@ -83,6 +84,7 @@ const NAV: Array<{
       { title: "Quotation", to: "/quotation", icon: FileText },
       { title: "Delivery Note", to: "/delivery-note", icon: Truck },
       { title: "Tax Invoice", to: "/tax-invoice", icon: Receipt },
+      { title: "Statement of Account", to: "/statement-of-account", icon: FileText },
     ],
   },
   { label: "Records", items: [{ title: "Document History", to: "/history", icon: History }] },
@@ -99,7 +101,7 @@ const NAV: Array<{
   },
 ];
 
-const TAGLINE = "Quotations · Delivery Notes · Tax Invoices";
+const TAGLINE = "Quotations · Delivery Notes · Tax Invoices · Statements of Account";
 
 function AppSidebar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -341,6 +343,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : "Quotation"}
               </Button>
             ))}
+            <Button
+              type="button"
+              variant="outline"
+              className="justify-start"
+              onClick={() => {
+                setNewDocumentOpen(false);
+                void router.navigate({ to: "/statement-of-account" });
+              }}
+            >
+              <Plus /> New Statement of Account
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

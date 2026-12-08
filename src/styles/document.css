@@ -144,6 +144,10 @@
 .doc-table .uom { text-align: center; width: 76px; }
 .doc-table .price { text-align: right; width: 114px; }
 .doc-table .amount { text-align: right; width: 114px; font-weight: 700; }
+.doc-table .doc-empty-row { padding: 26px 8px; text-align: center; color: #7d8496; font-style: italic; }
+.doc-table tbody tr.doc-statement-total td { background: var(--doc-navy); color: #fff; font-weight: 700; font-size: 13.5px; padding: 10px 11px; border: 1px solid var(--doc-navy); }
+.doc-table tbody tr.doc-statement-total td:first-child { text-align: right; border-left: 5px solid var(--doc-orange); }
+.doc-table tbody tr.doc-statement-total td:last-child { text-align: right; white-space: nowrap; }
 
 .doc-total-qty { background: var(--doc-soft); border-radius: 6px; text-align: center; color: var(--doc-navy); font-weight: 700; font-size: 15.5px; padding: 11px; margin-top: 23px !important; }
 

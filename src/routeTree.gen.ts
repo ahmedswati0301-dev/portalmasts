@@ -20,6 +20,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProfitLossRouteImport } from './routes/profit-loss'
 import { Route as QuotationRouteImport } from './routes/quotation'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as StatementOfAccountRouteImport } from './routes/statement-of-account'
 import { Route as TaxInvoiceRouteImport } from './routes/tax-invoice'
 import { Route as TeamRouteImport } from './routes/team'
 
@@ -78,6 +79,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StatementOfAccountRoute = StatementOfAccountRouteImport.update({
+  id: '/statement-of-account',
+  path: '/statement-of-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TaxInvoiceRoute = TaxInvoiceRouteImport.update({
   id: '/tax-invoice',
   path: '/tax-invoice',
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/profit-loss': typeof ProfitLossRoute
   '/quotation': typeof QuotationRoute
   '/settings': typeof SettingsRoute
+  '/statement-of-account': typeof StatementOfAccountRoute
   '/tax-invoice': typeof TaxInvoiceRoute
   '/team': typeof TeamRoute
 }
@@ -116,6 +123,7 @@ export interface FileRoutesByTo {
   '/profit-loss': typeof ProfitLossRoute
   '/quotation': typeof QuotationRoute
   '/settings': typeof SettingsRoute
+  '/statement-of-account': typeof StatementOfAccountRoute
   '/tax-invoice': typeof TaxInvoiceRoute
   '/team': typeof TeamRoute
 }
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/profit-loss': typeof ProfitLossRoute
   '/quotation': typeof QuotationRoute
   '/settings': typeof SettingsRoute
+  '/statement-of-account': typeof StatementOfAccountRoute
   '/tax-invoice': typeof TaxInvoiceRoute
   '/team': typeof TeamRoute
 }
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/profit-loss'
     | '/quotation'
     | '/settings'
+    | '/statement-of-account'
     | '/tax-invoice'
     | '/team'
   fileRoutesByTo: FileRoutesByTo
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/profit-loss'
     | '/quotation'
     | '/settings'
+    | '/statement-of-account'
     | '/tax-invoice'
     | '/team'
   id:
@@ -179,6 +190,7 @@ export interface FileRouteTypes {
     | '/profit-loss'
     | '/quotation'
     | '/settings'
+    | '/statement-of-account'
     | '/tax-invoice'
     | '/team'
   fileRoutesById: FileRoutesById
@@ -195,6 +207,7 @@ export interface RootRouteChildren {
   ProfitLossRoute: typeof ProfitLossRoute
   QuotationRoute: typeof QuotationRoute
   SettingsRoute: typeof SettingsRoute
+  StatementOfAccountRoute: typeof StatementOfAccountRoute
   TaxInvoiceRoute: typeof TaxInvoiceRoute
   TeamRoute: typeof TeamRoute
 }
@@ -278,6 +291,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/statement-of-account': {
+      id: '/statement-of-account'
+      path: '/statement-of-account'
+      fullPath: '/statement-of-account'
+      preLoaderRoute: typeof StatementOfAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tax-invoice': {
       id: '/tax-invoice'
       path: '/tax-invoice'
@@ -307,6 +327,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfitLossRoute: ProfitLossRoute,
   QuotationRoute: QuotationRoute,
   SettingsRoute: SettingsRoute,
+  StatementOfAccountRoute: StatementOfAccountRoute,
   TaxInvoiceRoute: TaxInvoiceRoute,
   TeamRoute: TeamRoute,
 }
