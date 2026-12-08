@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -168,6 +168,7 @@ function isDailyTasksMigrationMissing(error: unknown) {
 
 function DailyTasksPage() {
   const { session, access } = useAuth();
+  const datePickerRef = useRef<HTMLInputElement>(null);
   const tasksQuery = useDailyTasks();
   const usersQuery = useCompanyUsers();
   const saveTask = useSaveDailyTask();
@@ -300,23 +301,40 @@ function DailyTasksPage() {
           >
             <Plus className="size-5" /> New Task
           </Button>
-          <label className="relative flex h-11 min-w-[252px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-card px-4 text-sm font-semibold text-navy shadow-sm">
-            <CalendarDays className="size-4" />
-            <span>
-              {selectedDate === today ? `Today – ${selectedDateLabel}` : selectedDateLabel}
-            </span>
-            <ChevronDown className="size-4" />
+          <div className="relative">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const picker = datePickerRef.current;
+                if (!picker) return;
+                if (typeof picker.showPicker === "function") picker.showPicker();
+                else {
+                  picker.focus();
+                  picker.click();
+                }
+              }}
+              className="h-11 min-w-[252px] gap-2 rounded-xl border-slate-200 bg-card px-4 text-sm font-semibold text-navy shadow-sm hover:bg-slate-50"
+            >
+              <CalendarDays className="size-4" />
+              <span>
+                {selectedDate === today ? `Today – ${selectedDateLabel}` : selectedDateLabel}
+              </span>
+              <ChevronDown className="size-4" />
+            </Button>
             <input
+              ref={datePickerRef}
               type="date"
-              aria-label="Select task date"
+              aria-hidden="true"
+              tabIndex={-1}
               value={selectedDate}
               onChange={(event) => {
                 setSelectedDate(event.target.value);
                 setScope("today");
               }}
-              className="absolute inset-0 cursor-pointer opacity-0"
+              className="pointer-events-none absolute left-1/2 top-1/2 h-px w-px -translate-x-1/2 -translate-y-1/2 opacity-0"
             />
-          </label>
+          </div>
         </div>
       </div>
 

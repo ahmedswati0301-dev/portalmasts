@@ -217,26 +217,6 @@ function FinancialReportsPage() {
         title={`Combined Profit & Loss · ${period}`}
         className="overflow-hidden rounded-xl"
       >
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/80 bg-gradient-to-r from-amber-100/90 via-amber-50/80 to-card px-4 py-4 shadow-sm shadow-amber-950/5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-500 text-white shadow-sm shadow-amber-700/20">
-            <ChartNoAxesCombined className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
-            <p className="min-w-[220px] flex-1 text-sm leading-6 text-muted-foreground">
-              Combines standalone internal P&amp;L records with finalized Tax Invoices. Manual
-              records do not contain output VAT, so their VAT is not included in VAT-specific
-              registers below.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-950 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-100">
-                {manualRecordCount} manual P&amp;L
-              </span>
-              <span className="rounded-full border border-orange-300 bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-950 dark:border-orange-400/35 dark:bg-orange-400/15 dark:text-orange-100">
-                {finalizedRecordCount} finalized invoices
-              </span>
-            </div>
-          </div>
-        </div>
         <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <article className="group relative min-h-[142px] overflow-hidden rounded-xl border border-amber-300/80 border-t-4 border-t-amber-500 bg-gradient-to-br from-amber-100/90 via-amber-50/70 to-card p-4 shadow-md shadow-amber-950/5 transition hover:-translate-y-0.5 hover:shadow-lg dark:border-amber-400/35 dark:border-t-amber-400 dark:from-amber-400/[0.14]">
             <div className="flex items-center justify-between gap-3">
