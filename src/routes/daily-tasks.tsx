@@ -225,7 +225,7 @@ function DailyTasksPage() {
   const handleSaveTask = (draft: DailyTaskDraft) => {
     saveTask.mutate(draft, {
       onSuccess: () => {
-        toast.success(draft.id ? "Task updated for the team." : "Task added to the team list.");
+        if (draft.id) toast.success("Task updated for the team.");
         setEditorOpen(false);
         setEditingTask(null);
       },

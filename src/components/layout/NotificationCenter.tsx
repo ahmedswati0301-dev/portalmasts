@@ -130,7 +130,7 @@ export function NotificationCenter() {
             return [entry, ...(current ?? [])].sort((a, b) => b.at.localeCompare(a.at));
           },
         );
-        if (isNew && notification.createdBy !== userId) {
+        if (isNew) {
           toast.custom(
             (toastId) => (
               <div
