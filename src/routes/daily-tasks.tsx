@@ -378,25 +378,25 @@ function DailyTasksPage() {
             key={metric.label}
             type="button"
             onClick={metric.action}
-            className={`flex h-[112px] items-center gap-5 rounded-xl border px-5 text-left shadow-[0_8px_24px_-18px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-md ${metric.surface}`}
+            className={`flex h-[64px] items-center gap-3 rounded-xl border px-3 text-left shadow-[0_8px_24px_-18px_rgba(15,23,42,0.35)] transition hover:-translate-y-0.5 hover:shadow-md ${metric.surface}`}
           >
             <span
-              className={`grid size-[64px] shrink-0 place-items-center rounded-[18px] ${metric.iconStyle}`}
+              className={`grid size-[40px] shrink-0 place-items-center rounded-[12px] ${metric.iconStyle}`}
             >
-              <metric.icon className="size-8" strokeWidth={2.1} />
+              <metric.icon className="size-5" strokeWidth={2.1} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[18px] font-bold leading-tight text-navy">
+              <span className="block text-[14px] font-bold leading-tight text-navy">
                 {metric.label}
               </span>
-              <span className="mt-1 block text-[42px] font-bold leading-none text-navy">
+              <span className="mt-0.5 block text-[26px] font-bold leading-none text-navy">
                 {tasksQuery.isPending || tasksQuery.isError ? "—" : metric.value}
               </span>
             </span>
             <span
-              className={`grid size-11 shrink-0 place-items-center rounded-full ${metric.arrowStyle}`}
+              className={`grid size-8 shrink-0 place-items-center rounded-full ${metric.arrowStyle}`}
             >
-              <ArrowRight className="size-5" strokeWidth={2.2} />
+              <ArrowRight className="size-4" strokeWidth={2.2} />
             </span>
           </button>
         ))}
@@ -560,94 +560,175 @@ function DailyTasksPage() {
                 const statusTasks = visibleTasks.filter((task) => task.status === status);
                 const columnStyle =
                   status === "todo"
-                    ? "border-slate-200 bg-slate-50/70"
+                    ? "border-slate-300 bg-gradient-to-b from-slate-100 to-slate-50"
                     : status === "in_progress"
-                      ? "border-blue-200 bg-blue-50/50"
-                      : "border-emerald-200 bg-emerald-50/50";
-                const columnDot =
+                      ? "border-blue-300 bg-gradient-to-b from-blue-100 to-blue-50"
+                      : "border-emerald-300 bg-gradient-to-b from-emerald-100 to-emerald-50";
+                const columnHeaderStyle =
                   status === "todo"
-                    ? "bg-slate-400"
+                    ? "bg-slate-800"
                     : status === "in_progress"
-                      ? "bg-blue-500"
-                      : "bg-emerald-500";
+                      ? "bg-blue-700"
+                      : "bg-emerald-700";
+                const columnIcon =
+                  status === "todo" ? Circle : status === "in_progress" ? Clock3 : CheckCircle2;
+                const columnAccent =
+                  status === "todo"
+                    ? "before:bg-slate-600"
+                    : status === "in_progress"
+                      ? "before:bg-blue-600"
+                      : "before:bg-emerald-600";
                 return (
                   <section
                     key={status}
-                    className={`min-h-64 overflow-hidden rounded-2xl border ${columnStyle}`}
+                    className={`relative min-h-64 overflow-hidden rounded-2xl border shadow-[0_14px_32px_-22px_rgba(15,23,42,0.4)] before:absolute before:left-0 before:right-0 before:top-0 before:h-1.5 ${columnAccent} ${columnStyle}`}
                     aria-label={`${STATUS_LABELS[status]} tasks`}
                   >
-                    <header className="flex items-center justify-between border-b border-white/80 bg-white/80 px-4 py-3.5 backdrop-blur">
-                      <h3 className="flex items-center gap-2 font-bold text-navy">
-                        <span className={`size-2.5 rounded-full ${columnDot}`} />
-                        {STATUS_LABELS[status]}
-                      </h3>
-                      <span className="grid size-7 place-items-center rounded-full bg-white text-xs font-bold text-navy shadow-sm">
+                    <header
+                      className={`flex items-center justify-between border-b border-white/20 px-4 pb-3.5 pt-5 text-white ${columnHeaderStyle}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="grid size-9 place-items-center rounded-xl bg-white/15 text-white ring-1 ring-white/15">
+                          <columnIcon className="size-[18px]" strokeWidth={2.2} />
+                        </span>
+                        <div>
+                          <h3 className="font-bold leading-tight">{STATUS_LABELS[status]}</h3>
+                          <p className="mt-1 text-[11px] text-white/75">
+                            {statusTasks.length === 1 ? "1 task" : `${statusTasks.length} tasks`}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="grid size-8 place-items-center rounded-full bg-white text-xs font-bold text-navy shadow-sm">
                         {statusTasks.length}
                       </span>
                     </header>
-                    <div className="space-y-3 p-3">
+                    <div className="min-h-52 space-y-3 p-3">
                       {statusTasks.length === 0 ? (
-                        <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-                          No tasks in this stage.
-                        </p>
-                      ) : (
-                        statusTasks.map((task) => (
-                          <article
-                            key={task.id}
-                            className="group relative overflow-hidden rounded-2xl border border-white bg-white p-4 shadow-[0_10px_28px_-20px_rgba(15,23,42,0.55)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_32px_-18px_rgba(15,23,42,0.45)]"
+                        <div className="flex min-h-44 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white/80 px-4 py-7 text-center shadow-sm">
+                          <span
+                            className={`grid size-10 place-items-center rounded-xl ${
+                              status === "todo"
+                                ? "bg-slate-200 text-slate-600"
+                                : status === "in_progress"
+                                  ? "bg-blue-100 text-blue-700"
+                                  : "bg-emerald-100 text-emerald-700"
+                            }`}
                           >
-                            <span
-                              className={`absolute left-0 top-0 h-full w-1 ${
-                                task.priority === "urgent"
-                                  ? "bg-rose-500"
-                                  : task.priority === "high"
-                                    ? "bg-orange-500"
-                                    : task.priority === "normal"
-                                      ? "bg-sky-500"
-                                      : "bg-slate-400"
-                              }`}
-                            />
-                            <div className="flex items-start justify-between gap-3">
-                              <h4 className="font-bold leading-snug text-navy">{task.title}</h4>
-                              <PriorityBadge priority={task.priority} />
-                            </div>
-                            {task.description && (
-                              <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">
-                                {task.description}
-                              </p>
-                            )}
-                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                                <CalendarDays className="size-3.5" />
-                                {formatLongDate(task.taskDate)}
-                              </span>
-                              <TaskStatusSelect
-                                task={task}
-                                disabled={saveTask.isPending}
-                                onChange={handleStatusChange}
+                            <columnIcon className="size-5" />
+                          </span>
+                          <p className="mt-3 text-xs font-semibold text-slate-600">
+                            Nothing here yet
+                          </p>
+                          <p className="mt-1 max-w-[190px] text-[11px] leading-5 text-muted-foreground">
+                            {status === "todo"
+                              ? "New tasks will appear in this column."
+                              : status === "in_progress"
+                                ? "Tasks being worked on will show here."
+                                : "Finished tasks will be collected here."}
+                          </p>
+                        </div>
+                      ) : (
+                        statusTasks.map((task) => {
+                          const assignee = getMemberName(task.assignedTo, members);
+                          const initials = task.assignedTo
+                            ? assignee
+                                .split(/\s+/)
+                                .filter(Boolean)
+                                .slice(0, 2)
+                                .map((part) => part[0] ?? "")
+                                .join("")
+                                .toUpperCase()
+                            : "OT";
+                          const overdue =
+                            task.dueDate !== null && task.dueDate < today && task.status !== "done";
+                          return (
+                            <article
+                              key={task.id}
+                              className="group relative overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_8px_24px_-20px_rgba(15,23,42,0.65)] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_16px_28px_-18px_rgba(37,99,235,0.3)]"
+                            >
+                              <span
+                                className={`absolute left-0 top-0 h-full w-1 ${
+                                  task.priority === "urgent"
+                                    ? "bg-rose-500"
+                                    : task.priority === "high"
+                                      ? "bg-orange-500"
+                                      : task.priority === "normal"
+                                        ? "bg-sky-500"
+                                        : "bg-slate-400"
+                                }`}
                               />
-                            </div>
-                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border pt-3">
-                              <span className="min-w-0">
-                                <span className="block truncate text-xs font-medium text-navy">
-                                  {getMemberName(task.assignedTo, members)}
-                                </span>
-                                <span className="block truncate text-[11px] text-muted-foreground">
-                                  Created by {getCreatorName(task.createdBy, members)}
-                                </span>
-                              </span>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => openEditTask(task)}
-                                aria-label={`Edit ${task.title}`}
-                              >
-                                <Pencil /> Edit
-                              </Button>
-                            </div>
-                          </article>
-                        ))
+                              <div className="p-4 pl-5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                                      Task
+                                    </p>
+                                    <h4 className="break-words text-[15px] font-bold leading-snug text-navy">
+                                      {task.title}
+                                    </h4>
+                                  </div>
+                                  <PriorityBadge priority={task.priority} />
+                                </div>
+                                <p className="mt-2 min-h-5 line-clamp-2 text-xs leading-5 text-slate-700">
+                                  {task.description || "No additional details"}
+                                </p>
+
+                                <div className="mt-3 flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-100">
+                                    <CalendarDays className="size-3.5 text-slate-400" />
+                                    {formatLongDate(task.taskDate)}
+                                  </span>
+                                  {task.dueDate && (
+                                    <span
+                                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ring-1 ${
+                                        overdue
+                                          ? "bg-rose-50 text-rose-700 ring-rose-100"
+                                          : "bg-blue-50 text-blue-700 ring-blue-100"
+                                      }`}
+                                    >
+                                      <Clock3 className="size-3.5" />
+                                      {overdue ? "Overdue · " : "Due · "}
+                                      {formatLongDate(task.dueDate)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="mt-4 border-t border-slate-100 pt-3">
+                                  <TaskStatusSelect
+                                    task={task}
+                                    disabled={saveTask.isPending}
+                                    onChange={handleStatusChange}
+                                  />
+                                  <div className="mt-3 flex items-center justify-between gap-2">
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-violet-100 text-[10px] font-bold text-violet-700 ring-2 ring-white">
+                                        {initials || "?"}
+                                      </span>
+                                      <span className="min-w-0">
+                                        <span className="block truncate text-xs font-semibold text-navy">
+                                          {assignee}
+                                        </span>
+                                        <span className="block truncate text-[10px] text-muted-foreground">
+                                          Created by {getCreatorName(task.createdBy, members)}
+                                        </span>
+                                      </span>
+                                    </div>
+                                    <Button
+                                      type="button"
+                                      size="icon"
+                                      variant="ghost"
+                                      onClick={() => openEditTask(task)}
+                                      aria-label={`Edit ${task.title}`}
+                                      className="size-8 shrink-0 rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700"
+                                    >
+                                      <Pencil className="size-4" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            </article>
+                          );
+                        })
                       )}
                     </div>
                   </section>
