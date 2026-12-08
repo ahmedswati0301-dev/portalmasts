@@ -416,7 +416,9 @@ export function DailyTaskSpreadsheet({ companyId, userId }: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            {activeIsDirty ? (
+            {!activeSheet ? (
+              "No sheet created"
+            ) : activeIsDirty ? (
               <>
                 <span className="size-2 rounded-full bg-amber-500" />
                 Unsaved changes
