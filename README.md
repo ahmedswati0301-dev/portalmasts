@@ -58,6 +58,11 @@ The disposable-database assertions are in [`supabase/tests/company_access.test.s
 - `db:check` initializes the Supabase JS client and makes a real request to the approved project's Auth health endpoint. It does **not** query invoice tables. Database-query and RLS status are explicitly reported as not tested until the owner approves the deployed schema and policies.
 - `src/types/database.ts` is a manually maintained interface for the proposed migration, not schema generated from or verified against the deployed database.
 
+### Purchase-order AI extraction
+
+- The server-side extractor uses Cloudflare Workers AI. Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in Vercel's Environment Variables for each environment you use, then redeploy. The token must have only the account-level `Workers AI - Read` and `Workers AI - Edit` permissions; never add it as a `VITE_*` variable or commit it.
+- Images are sent to Cloudflare for vision extraction. PDFs are read in the browser (including OCR for scanned pages), and the resulting text is sent to the server for AI extraction.
+
 The internal Profit & Loss ledger is company-scoped and stores record headers plus normalized cost items. Linked invoice revenue uses invoice subtotal before output VAT, matching existing reporting. Item costs are synchronized as internal ledger costs and are not rendered in customer-facing documents or PDFs. The database continues to calculate 5% cost VAT, profit, and margin using the existing ledger rules.
 
 The existing invoice-derived Profit & Loss analytics and exports remain based on finalized Supabase Tax Invoices. Their VAT is output VAT; purchase input VAT is unknown there, so cost including input VAT remains unavailable in those legacy analytics.

@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { GatewayError, generateChatCompletion } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 
 const MAX_BYTES = 10 * 1024 * 1024;
-const ACCEPTED_TYPES = new Set([
+const MAX_DOCUMENT_TEXT_LENGTH = 100_000;
+const ACCEPTED_IMAGE_TYPES = new Set([
   "image/jpeg",
   "image/png",
   "image/webp",
-  "application/pdf",
 ]);
+const MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 
 const nullableString = z.string().trim().max(500).nullable();
 const nullableNumber = z.number().finite().nullable();
@@ -70,7 +70,7 @@ function failure(message: string, status = 400) {
 function stripCodeFence(text: string) {
   const trimmed = text.trim();
   const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
-  return match ? match[1].trim() : trimmed;
+  return match ? (match[1] ?? trimmed).trim() : trimmed;
 }
 
 function normalizeNumber(value: unknown): number | null {
@@ -89,8 +89,8 @@ function normalizeData(raw: unknown) {
   if (!raw || typeof raw !== "object") throw new Error("The AI returned an invalid object.");
   const value = raw as Record<string, unknown>;
   const customerValue =
-    value.customer && typeof value.customer === "object"
-      ? value.customer as Record<string, unknown>
+    value["customer"] && typeof value["customer"] === "object"
+      ? value["customer"] as Record<string, unknown>
       : {};
   const nullableStringValue = (candidate: Record<string, unknown>, key: string) => {
     const found = candidate[key];
@@ -113,21 +113,21 @@ function normalizeData(raw: unknown) {
       phone: nullableStringValue(customerValue, "phone"),
       trn: nullableStringValue(customerValue, "trn"),
     },
-    items: Array.isArray(value.items)
-      ? value.items
+    items: Array.isArray(value["items"])
+      ? value["items"]
           .filter((item) => item && typeof item === "object")
           .map((item) => {
             const row = item as Record<string, unknown>;
             return {
-              item_code: typeof row.item_code === "number" ? String(row.item_code) : row.item_code ?? null,
-              description: typeof row.description === "number" ? String(row.description) : row.description ?? null,
-              details: typeof row.details === "number" ? String(row.details) : row.details ?? null,
-              quantity: normalizeNumber(row.quantity),
-              unit: typeof row.unit === "number" ? String(row.unit) : row.unit ?? null,
-              unit_price: normalizeNumber(row.unit_price),
-              discount: normalizeNumber(row.discount),
-              vat_rate: normalizeNumber(row.vat_rate),
-              amount: normalizeNumber(row.amount),
+              item_code: typeof row["item_code"] === "number" ? String(row["item_code"]) : row["item_code"] ?? null,
+              description: typeof row["description"] === "number" ? String(row["description"]) : row["description"] ?? null,
+              details: typeof row["details"] === "number" ? String(row["details"]) : row["details"] ?? null,
+              quantity: normalizeNumber(row["quantity"]),
+              unit: typeof row["unit"] === "number" ? String(row["unit"]) : row["unit"] ?? null,
+              unit_price: normalizeNumber(row["unit_price"]),
+              discount: normalizeNumber(row["discount"]),
+              vat_rate: normalizeNumber(row["vat_rate"]),
+              amount: normalizeNumber(row["amount"]),
             };
           })
           .filter((row) =>
@@ -135,16 +135,16 @@ function normalizeData(raw: unknown) {
               .some((field) => field !== null && field !== ""),
           )
       : [],
-    discount: normalizeNumber(value.discount),
-    vat_rate: normalizeNumber(value.vat_rate),
-    vat_amount: normalizeNumber(value.vat_amount),
-    subtotal: normalizeNumber(value.subtotal),
-    grand_total: normalizeNumber(value.grand_total),
+    discount: normalizeNumber(value["discount"]),
+    vat_rate: normalizeNumber(value["vat_rate"]),
+    vat_amount: normalizeNumber(value["vat_amount"]),
+    subtotal: normalizeNumber(value["subtotal"]),
+    grand_total: normalizeNumber(value["grand_total"]),
     delivery_address: nullableStringValue(value, "delivery_address"),
     delivery_date: nullableStringValue(value, "delivery_date"),
     payment_terms: nullableStringValue(value, "payment_terms"),
     notes: nullableStringValue(value, "notes"),
-    page_count: normalizeNumber(value.page_count),
+    page_count: normalizeNumber(value["page_count"]),
   };
   for (const key of ["discount", "vat_rate", "vat_amount", "subtotal", "grand_total", "page_count"]) {
     if (key in candidate) (candidate as Record<string, unknown>)[key] = normalizeNumber((candidate as Record<string, unknown>)[key]);
@@ -184,92 +184,67 @@ export const Route = createFileRoute("/api/purchase-orders/extract")({
           }
           const form = await request.formData();
           const file = form.get("file");
+          const documentText = String(form.get("documentText") ?? "").trim();
           const supplierName = String(form.get("supplierName") ?? "").trim().slice(0, 300);
-          if (!(file instanceof File)) return failure("Choose a file to extract.");
-          if (!file.size) return failure("The selected file is empty.");
-          if (file.size > MAX_BYTES) return failure("That file is larger than 10 MB.");
-          if (!ACCEPTED_TYPES.has(file.type)) return failure("Unsupported file type. Choose JPG, JPEG, PNG, WEBP or PDF.");
-          const bytes = await file.arrayBuffer();
-          if (!bytes.byteLength) return failure("The selected file is unreadable.");
-
-          const dataUrl = `data:${file.type};base64,${bytesToBase64(bytes)}`;
-
-          const lovableKey = process.env.LOVABLE_API_KEY;
-          const geminiKey = process.env.GEMINI_API_KEY;
-          if (!lovableKey && !geminiKey) {
+          const accountId = process.env["CLOUDFLARE_ACCOUNT_ID"];
+          const apiToken = process.env["CLOUDFLARE_API_TOKEN"];
+          if (!accountId || !apiToken) {
             return failure("AI extraction is not configured on the server.", 503);
           }
 
-          let content: string;
-          let model: string;
-          if (lovableKey) {
-            model = process.env.AI_GATEWAY_MODEL ?? "google/gemini-3.8-flash";
-            if (model === "google/gemini-3.7-flash") {
-              const payload = await generateChatCompletion({
-                model: "google/gemini-3.7-flash",
-                temperature: 0,
-                response_format: { type: "json_object" },
-                messages: [
-                  { role: "system", content: SYSTEM_PROMPT },
-                  {
-                    role: "user",
-                    content: [
-                      { type: "text", text: `supplierName: ${supplierName || "Not provided"}` },
-                      { type: "image_url", image_url: { url: dataUrl } },
-                    ],
-                  },
-                ],
-              }, { maxRetries: 0 });
-              content = payload.choices?.[0]?.message?.content ?? "";
-            } else if (model === "google/gemini-3.8-flash") {
-              const payload = await generateChatCompletion({
-                model: "google/gemini-3.8-flash",
-                temperature: 0,
-                response_format: { type: "json_object" },
-                messages: [
-                  { role: "system", content: SYSTEM_PROMPT },
-                  {
-                    role: "user",
-                    content: [
-                      { type: "text", text: `supplierName: ${supplierName || "Not provided"}` },
-                      { type: "image_url", image_url: { url: dataUrl } },
-                    ],
-                  },
-                ],
-              }, { maxRetries: 0 });
-              content = payload.choices?.[0]?.message?.content ?? "";
-            } else {
-              throw new Error("The configured Lovable AI Gateway model does not support this extraction.");
+          let userContent:
+            | string
+            | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
+          if (file instanceof File) {
+            if (!file.size) return failure("The selected file is empty.");
+            if (file.size > MAX_BYTES) return failure("That file is larger than 10 MB.");
+            if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
+              return failure("Unsupported file type. Choose JPG, JPEG or PNG, or process a PDF locally.");
             }
-          } else {
-            model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
-            const response = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+            const bytes = await file.arrayBuffer();
+            if (!bytes.byteLength) return failure("The selected file is unreadable.");
+            userContent = [
+              { type: "text", text: `supplierName: ${supplierName || "Not provided"}` },
               {
-                method: "POST",
-                headers: {
-                  "x-goog-api-key": geminiKey!,
-                  "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-                  contents: [{
-                    role: "user",
-                    parts: [
-                      { text: `supplierName: ${supplierName || "Not provided"}` },
-                      { inline_data: { mime_type: file.type, data: bytesToBase64(bytes) } },
-                    ],
-                  }],
-                  generationConfig: { temperature: 0, responseMimeType: "application/json" },
-                }),
+                type: "image_url",
+                image_url: { url: `data:${file.type};base64,${bytesToBase64(bytes)}` },
               },
-            );
-            if (!response.ok) throw providerError(response.status, await response.text());
-            const payload = await response.json() as {
-              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-            };
-            content = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+            ];
+          } else {
+            if (!documentText) return failure("Choose a file to extract.");
+            if (documentText.length > MAX_DOCUMENT_TEXT_LENGTH) {
+              return failure("This PDF contains too much text to process. Choose a smaller document.");
+            }
+            userContent =
+              `supplierName: ${supplierName || "Not provided"}\n\n` +
+              `Purchase-order text from all PDF pages:\n${documentText}`;
           }
+
+          const response = await fetch(
+            `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/chat/completions`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${apiToken}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: MODEL,
+                temperature: 0,
+                max_tokens: 4096,
+                response_format: { type: "json_object" },
+                messages: [
+                  { role: "system", content: SYSTEM_PROMPT },
+                  { role: "user", content: userContent },
+                ],
+              }),
+            },
+          );
+          if (!response.ok) throw providerError(response.status, await response.text());
+          const payload = await response.json() as {
+            choices?: Array<{ message?: { content?: string | null } }>;
+          };
+          const content = payload.choices?.[0]?.message?.content ?? "";
 
           if (!content.trim()) throw new Error("The AI returned empty content.");
           let parsed: unknown;
@@ -288,20 +263,8 @@ export const Route = createFileRoute("/api/purchase-orders/extract")({
           if (!hasCustomer && !data.po_number && data.items.length === 0) {
             throw new Error("No purchase order information was found.");
           }
-          return Response.json({ ok: true, data, model });
+          return Response.json({ ok: true, data, model: MODEL });
         } catch (error) {
-          if (error instanceof GatewayError) {
-            if (error.code === "rate_limited") {
-              return failure("The AI rate limit was exceeded. Wait briefly and try again.", 502);
-            }
-            if (error.code === "payment_required") {
-              return failure("The AI service has insufficient credits.", 502);
-            }
-            if (error.code === "authentication_error" || error.code === "permission_denied") {
-              return failure("The AI provider is not authorized. Check the server configuration.", 502);
-            }
-            return failure("The AI provider could not process the file.", 502);
-          }
           if (error instanceof Error) {
             const code = (error as Error & { code?: string }).code;
             const message =

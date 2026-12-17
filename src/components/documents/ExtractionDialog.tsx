@@ -29,7 +29,6 @@ interface Props {
 }
 
 export function ExtractionDialog({ open, type, settings, onApply, onClose }: Props) {
-  void type;
   const input = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
   const [file, setFile] = useState<File | null>(null);
@@ -90,8 +89,24 @@ export function ExtractionDialog({ open, type, settings, onApply, onClose }: Pro
       }
 
       const form = new FormData();
-      form.set("file", file);
       form.set("supplierName", settings.name);
+      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        const { extractFromFile } = await import("@/services/extraction");
+        const extracted = await extractFromFile(
+          file,
+          {
+            name: settings.name,
+            trn: settings.trn,
+            email: settings.email,
+            phone: settings.phone,
+          },
+          type,
+          () => {},
+        );
+        form.set("documentText", extracted.text);
+      } else {
+        form.set("file", file);
+      }
       const response = await fetch("/api/purchase-orders/extract", {
         method: "POST",
         body: form,
