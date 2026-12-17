@@ -43,9 +43,12 @@ import {
 } from "@/hooks/use-data";
 import { createBlankDocument } from "@/services/documents";
 import { updateDocumentNumberDate } from "@/services/document-numbering";
-import { EXTRACTION_ACCEPT, type ExtractedFields } from "@/services/extraction";
-import { applyExtraction } from "@/services/extraction/apply";
 import { jsonTemplate, mapJsonToDocument } from "@/services/json-import";
+import {
+  mapPurchaseOrderToDocument,
+  purchaseOrderPrintedTotalWarning,
+} from "@/services/purchaseOrders";
+import type { PurchaseOrderData } from "@/types";
 import { downloadBlob, pdfFileName, renderDocumentPdf } from "@/services/pdf/generate";
 import { DOC_LABELS, DOC_ROUTES, type DocType, type DocumentRecord } from "@/types";
 import { DocumentForm } from "./DocumentForm";
@@ -67,7 +70,6 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const navigate = useNavigate();
   const pageRef = useRef<HTMLDivElement>(null);
   const jsonInput = useRef<HTMLInputElement>(null);
-  const scanInput = useRef<HTMLInputElement>(null);
 
   const [doc, setDoc] = useState<DocumentRecord | null>(null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const [dirty, setDirty] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [fitOnePage, setFitOnePage] = useState(false);
-  const [scanFile, setScanFile] = useState<File | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [existingOpen, setExistingOpen] = useState(false);
   const [confirmNewOpen, setConfirmNewOpen] = useState(false);
@@ -411,10 +413,13 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     downloadBlob(blob, `${type.replace("_", "-")}-template.json`);
   };
 
-  const applyScan = (fields: ExtractedFields) => {
-    replace(applyExtraction(doc, fields, { keepNumber: false }));
-    setScanFile(null);
-    toast.success("Form filled from the file. Review it, then save.");
+  const applyScan = (data: PurchaseOrderData) => {
+    const mapped = mapPurchaseOrderToDocument(doc, data);
+    replace(mapped);
+    setScanOpen(false);
+    const warning = purchaseOrderPrintedTotalWarning(mapped, data);
+    if (warning) toast.warning(warning);
+    else toast.success("Purchase order data applied. Review it, then save.");
   };
 
   const useExisting = (source: DocumentRecord) => {
@@ -481,7 +486,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button type="button" variant="outline" onClick={() => scanInput.current?.click()}>
+          <Button type="button" variant="outline" onClick={() => setScanOpen(true)}>
             <ImageUp /> Import Data from Image
           </Button>
           <Button
@@ -500,17 +505,6 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
             data-testid="json-input"
             onChange={(e) => {
               void importJson(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          <input
-            ref={scanInput}
-            type="file"
-            accept={EXTRACTION_ACCEPT}
-            className="hidden"
-            data-testid="scan-input"
-            onChange={(e) => {
-              setScanFile(e.target.files?.[0] ?? null);
               e.target.value = "";
             }}
           />
@@ -568,11 +562,11 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
       />
 
       <ExtractionDialog
-        file={scanFile}
+        open={scanOpen}
         type={type}
         settings={company}
         onApply={applyScan}
-        onClose={() => setScanFile(null)}
+        onClose={() => setScanOpen(false)}
       />
       <EmailDialog
         open={emailOpen}

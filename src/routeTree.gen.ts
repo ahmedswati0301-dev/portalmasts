@@ -24,6 +24,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatementOfAccountRouteImport } from './routes/statement-of-account'
 import { Route as TaxInvoiceRouteImport } from './routes/tax-invoice'
 import { Route as TeamRouteImport } from './routes/team'
+import { Route as ApiPurchaseOrdersExtractRouteImport } from './routes/api/purchase-orders/extract'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -101,6 +102,12 @@ const TeamRoute = TeamRouteImport.update({
   path: '/team',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPurchaseOrdersExtractRoute =
+  ApiPurchaseOrdersExtractRouteImport.update({
+    id: '/api/purchase-orders/extract',
+    path: '/api/purchase-orders/extract',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/statement-of-account': typeof StatementOfAccountRoute
   '/tax-invoice': typeof TaxInvoiceRoute
   '/team': typeof TeamRoute
+  '/api/purchase-orders/extract': typeof ApiPurchaseOrdersExtractRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -135,6 +143,7 @@ export interface FileRoutesByTo {
   '/statement-of-account': typeof StatementOfAccountRoute
   '/tax-invoice': typeof TaxInvoiceRoute
   '/team': typeof TeamRoute
+  '/api/purchase-orders/extract': typeof ApiPurchaseOrdersExtractRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -153,6 +162,7 @@ export interface FileRoutesById {
   '/statement-of-account': typeof StatementOfAccountRoute
   '/tax-invoice': typeof TaxInvoiceRoute
   '/team': typeof TeamRoute
+  '/api/purchase-orders/extract': typeof ApiPurchaseOrdersExtractRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -172,6 +182,7 @@ export interface FileRouteTypes {
     | '/statement-of-account'
     | '/tax-invoice'
     | '/team'
+    | '/api/purchase-orders/extract'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -189,6 +200,7 @@ export interface FileRouteTypes {
     | '/statement-of-account'
     | '/tax-invoice'
     | '/team'
+    | '/api/purchase-orders/extract'
   id:
     | '__root__'
     | '/'
@@ -206,6 +218,7 @@ export interface FileRouteTypes {
     | '/statement-of-account'
     | '/tax-invoice'
     | '/team'
+    | '/api/purchase-orders/extract'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -224,6 +237,7 @@ export interface RootRouteChildren {
   StatementOfAccountRoute: typeof StatementOfAccountRoute
   TaxInvoiceRoute: typeof TaxInvoiceRoute
   TeamRoute: typeof TeamRoute
+  ApiPurchaseOrdersExtractRoute: typeof ApiPurchaseOrdersExtractRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -333,6 +347,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/purchase-orders/extract': {
+      id: '/api/purchase-orders/extract'
+      path: '/api/purchase-orders/extract'
+      fullPath: '/api/purchase-orders/extract'
+      preLoaderRoute: typeof ApiPurchaseOrdersExtractRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -352,6 +373,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatementOfAccountRoute: StatementOfAccountRoute,
   TaxInvoiceRoute: TaxInvoiceRoute,
   TeamRoute: TeamRoute,
+  ApiPurchaseOrdersExtractRoute: ApiPurchaseOrdersExtractRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

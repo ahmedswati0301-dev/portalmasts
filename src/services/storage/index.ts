@@ -14,6 +14,7 @@ import type {
   ProfileSettings,
   SupplierRecord,
   TeamMember,
+  SavedPurchaseOrder,
 } from "@/types";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { createLocalCollection, createLocalSingleton } from "./local";
@@ -25,6 +26,7 @@ import type {
   DailyTaskStore,
   ProfitLossStore,
   SingletonStore,
+  PurchaseOrderStore,
 } from "./types";
 import { supabaseInvoiceStore } from "@/services/invoiceService";
 import { supabaseProfitLossStore } from "@/services/profitLossRecords";
@@ -119,6 +121,7 @@ export type {
   DailyTaskStore,
   ProfitLossStore,
   SingletonStore,
+  PurchaseOrderStore,
 } from "./types";
 
 const legacyGrnInvoiceTrackerStorage: Pick<CollectionStore<GrnInvoiceRecord>, "list"> =
@@ -149,6 +152,7 @@ export const storage: {
   profitLossRecords: ProfitLossStore;
   dailyTasks: DailyTaskStore;
   grnInvoiceTracker: GrnInvoiceTrackerStore;
+  purchaseOrders: PurchaseOrderStore;
 } = {
   documents: {
     quotation: createLocalCollection<DocumentRecord>("ds.documents.quotation"),
@@ -186,6 +190,7 @@ export const storage: {
     legacyGrnInvoiceTrackerStorage,
     createLocalSingleton<Record<string, true>>("ds.grn-invoice-tracker-sync", {}),
   ),
+  purchaseOrders: createLocalCollection<SavedPurchaseOrder>("ds.purchase-orders"),
 };
 
 /** Read-only source for the explicit, non-destructive import of pre-Supabase invoices. */

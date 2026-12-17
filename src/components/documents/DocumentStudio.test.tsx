@@ -107,8 +107,12 @@ describe("DocumentStudio", () => {
 
     expect(mocks.saveDocument).toHaveBeenCalledWith(
       expect.objectContaining({
-        customer: expect.objectContaining({ name: "Customer LLC" }),
-        items: [expect.not.objectContaining({ unitCost: expect.anything() })],
+        document: expect.objectContaining({
+          customer: expect.objectContaining({ name: "Customer LLC" }),
+          items: [expect.not.objectContaining({ unitCost: expect.anything() })],
+        }),
+        manualSerial: false,
+        isExisting: false,
       }),
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     );

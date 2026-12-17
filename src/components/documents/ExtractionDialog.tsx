@@ -1,5 +1,6 @@
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, FileText, ImageUp, Loader2, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,203 +10,225 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Progress } from "@/components/ui/progress";
-import { formatLongDate, formatNumber } from "@/services/calc";
+import { storage } from "@/services/storage";
 import {
-  countFound,
-  extractFromFile,
-  type ExtractedFields,
-  type ExtractionProgress,
-  type ExtractionResult,
-} from "@/services/extraction";
-import type { CompanySettings, DocType } from "@/types";
+  findSavedPurchaseOrder,
+  hashFile,
+  PURCHASE_ORDER_ACCEPT,
+  PURCHASE_ORDER_MAX_BYTES,
+  savePurchaseOrder,
+} from "@/services/purchaseOrders";
+import type { CompanySettings, DocType, PurchaseOrderData, SavedPurchaseOrder } from "@/types";
 
 interface Props {
-  file: File | null;
+  open: boolean;
   type: DocType;
   settings: CompanySettings;
-  onApply: (fields: ExtractedFields) => void;
+  onApply: (data: PurchaseOrderData) => void;
   onClose: () => void;
 }
 
-type State =
-  | { status: "running"; progress: ExtractionProgress }
-  | { status: "error"; message: string }
-  | { status: "done"; result: ExtractionResult };
-
-export function ExtractionDialog({ file, type, settings, onApply, onClose }: Props) {
-  const [state, setState] = useState<State>({
-    status: "running",
-    progress: { stage: "Opening the file", progress: 0 },
-  });
+export function ExtractionDialog({ open, type, settings, onApply, onClose }: Props) {
+  void type;
+  const input = useRef<HTMLInputElement>(null);
+  const busy = useRef(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+  const [error, setError] = useState("");
+  const [running, setRunning] = useState(false);
+  const [records, setRecords] = useState<SavedPurchaseOrder[]>([]);
 
   useEffect(() => {
-    if (!file) return;
-    let cancelled = false;
-    setState({ status: "running", progress: { stage: "Opening the file", progress: 0 } });
-    const own = {
-      name: settings.name,
-      trn: settings.trn,
-      email: settings.email,
-      phone: settings.phone,
-    };
-    extractFromFile(file, own, type, (progress) => {
-      if (!cancelled) setState({ status: "running", progress });
-    })
-      .then((result) => {
-        if (!cancelled) setState({ status: "done", result });
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        const message =
-          error instanceof Error ? error.message : "The file could not be read. Try another file.";
-        setState({ status: "error", message });
-      });
-    return () => {
-      cancelled = true;
-    };
-    // Company details are only used to tell the customer apart; a new file is what restarts the read.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file, type]);
+    if (!open) return;
+    void storage.purchaseOrders.list().then(setRecords).catch(() => setRecords([]));
+  }, [open]);
 
-  const fields = state.status === "done" ? state.result.fields : null;
-  const rows: Array<[string, string]> = fields
-    ? (
-        [
-          ["Document number", fields.number],
-          ["Date", fields.date ? formatLongDate(fields.date) : ""],
-          ["Due date", fields.dueDate ? formatLongDate(fields.dueDate) : ""],
-          ["PO number", fields.poNumber],
-          ["Reference", fields.reference],
-          ["Customer name", fields.customerName],
-          ["Customer address", fields.customerAddress],
-          ["Customer TRN", fields.customerTrn],
-          [
-            "Contact",
-            [fields.customerAttention, fields.customerPhone, fields.customerEmail]
-              .filter(Boolean)
-              .join(" · "),
-          ],
-          ["Delivery location", fields.deliveryLocation],
-          ["Payment terms", fields.paymentTerms],
-          ["Validity", fields.validity],
-          ["Total on document", fields.total ? formatNumber(fields.total) : ""],
-          ["Subtotal", fields.subtotal ? formatNumber(fields.subtotal) : ""],
-          ["VAT", fields.vat ? formatNumber(fields.vat) : ""],
-          ["VAT rate", fields.vatPercent ? `${formatNumber(fields.vatPercent)}%` : ""],
-          ["Discount", fields.discount ? formatNumber(fields.discount) : ""],
-        ] satisfies Array<[string, string]>
-      ).filter(([, value]) => value)
-    : [];
+  useEffect(() => {
+    if (!file || !file.type.startsWith("image/")) {
+      setPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const choose = (next: File | undefined) => {
+    setError("");
+    if (!next) return;
+    const accepted = ["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(next.type);
+    if (!accepted) {
+      setError("Unsupported file type. Choose JPG, JPEG, PNG, WEBP or PDF.");
+      return;
+    }
+    if (!next.size) {
+      setError("The selected file is empty.");
+      return;
+    }
+    if (next.size > PURCHASE_ORDER_MAX_BYTES) {
+      setError("That file is larger than 10 MB.");
+      return;
+    }
+    setFile(next);
+  };
+
+  const applySaved = (record: SavedPurchaseOrder) => {
+    onApply(record.data);
+  };
+
+  const extract = async () => {
+    if (!file || busy.current) return;
+    busy.current = true;
+    setRunning(true);
+    setError("");
+    try {
+      const fileHash = await hashFile(file);
+      const existing = await findSavedPurchaseOrder(fileHash);
+      if (existing) {
+        onApply(existing.data);
+        return;
+      }
+
+      const form = new FormData();
+      form.set("file", file);
+      form.set("supplierName", settings.name);
+      const response = await fetch("/api/purchase-orders/extract", {
+        method: "POST",
+        body: form,
+      });
+      const payload = await response.json() as
+        | { ok: true; data: PurchaseOrderData; model: string }
+        | { ok: false; error: string };
+      if (!payload.ok) throw new Error(payload.error);
+
+      try {
+        await savePurchaseOrder({
+          model: payload.model,
+          source: {
+            file_name: file.name,
+            file_type: file.type,
+            file_size: file.size,
+            file_hash: fileHash,
+          },
+          data: payload.data,
+        });
+      } catch {
+        setError("The purchase order was extracted, but it could not be saved because browser storage is full.");
+        toast.warning("The extracted data is ready, but browser storage is full so the source PO could not be saved.");
+      }
+      onApply(payload.data);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "The file could not be extracted.");
+    } finally {
+      busy.current = false;
+      setRunning(false);
+    }
+  };
 
   return (
-    <Dialog open={!!file} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="font-display uppercase text-navy">
-            Import data from image or PDF
+            Upload Your Purchase Order
           </DialogTitle>
-          <DialogDescription>{file?.name}</DialogDescription>
+          <DialogDescription>
+            Extract a purchase order with AI. The file is uploaded only after you click Extract Data.
+          </DialogDescription>
         </DialogHeader>
 
-        {state.status === "running" && (
-          <div className="space-y-3 py-4" role="status" aria-live="polite">
-            <p className="text-sm font-medium">{state.progress.stage}…</p>
-            <Progress value={Math.round(state.progress.progress * 100)} />
-            <p className="text-xs text-muted-foreground">
-              The file is read on this device and is not uploaded anywhere. Scans and photos take
-              longer than text PDFs.
-            </p>
+        <input
+          ref={input}
+          type="file"
+          accept={PURCHASE_ORDER_ACCEPT}
+          className="hidden"
+          data-testid="scan-input"
+          onChange={(event) => {
+            choose(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+
+        {!file ? (
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              choose(event.dataTransfer.files?.[0]);
+            }}
+            className="flex min-h-40 w-full cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-border bg-muted/30 p-6 text-center hover:border-primary"
+          >
+            <ImageUp className="mb-3 size-8 text-muted-foreground" />
+            <span className="font-medium">Drop a JPG, PNG, WEBP or PDF here</span>
+            <span className="mt-1 text-xs text-muted-foreground">or click to browse · maximum 10 MB</span>
+          </button>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center gap-3 rounded-md border border-border p-3">
+              {preview ? (
+                <img src={preview} alt="Purchase order preview" className="size-16 rounded object-cover" />
+              ) : (
+                <FileText className="size-10 text-muted-foreground" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{file.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {file.type || "Unknown type"} · {(file.size / 1024).toFixed(1)} KB
+                </p>
+              </div>
+              <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>
+                Replace
+              </Button>
+              <Button type="button" variant="ghost" size="icon" aria-label="Remove file" onClick={() => setFile(null)}>
+                <Trash2 />
+              </Button>
+            </div>
+            {file.type.startsWith("image/") && preview && (
+              <img src={preview} alt="Selected purchase order" className="max-h-72 w-full rounded-md border border-border object-contain" />
+            )}
           </div>
         )}
 
-        {state.status === "error" && (
-          <p
-            className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
-            role="alert"
-          >
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {state.message}
+        {error && (
+          <p className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {error}
           </p>
         )}
 
-        {state.status === "done" && fields && (
-          <div className="space-y-4">
-            <p className="flex items-start gap-2 text-sm">
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-              <span>
-                {countFound(fields) > 0
-                  ? `Found ${rows.length} detail${rows.length === 1 ? "" : "s"} and ${fields.items.length} item${fields.items.length === 1 ? "" : "s"}${state.result.usedOcr ? " by reading the scan" : ""}. Check them, then apply — you can still edit everything in the form before saving.`
-                  : "Text extracted. No matching fields found. You can enter the details manually."}
-              </span>
-            </p>
-            {rows.length > 0 && (
-              <dl className="grid grid-cols-[150px_1fr] gap-x-3 gap-y-1.5 rounded-md border border-border p-3 text-sm">
-                {rows.map(([label, value]) => (
-                  <div key={label} className="contents">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="min-w-0 font-medium break-words">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {fields.items.length > 0 && (
-              <div className="app-table-scroll overflow-x-auto rounded-md border border-border">
-                <table className="w-full text-sm" data-testid="extracted-items">
-                  <thead className="bg-navy text-left text-navy-foreground">
-                    <tr>
-                      <th className="px-2 py-1.5 font-semibold">Code</th>
-                      <th className="px-2 py-1.5 font-semibold">Description</th>
-                      <th className="px-2 py-1.5 text-right font-semibold">Qty</th>
-                      <th className="px-2 py-1.5 font-semibold">UOM</th>
-                      <th className="px-2 py-1.5 text-right font-semibold">Unit price</th>
-                      <th className="px-2 py-1.5 text-right font-semibold">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {fields.items.map((item, index) => (
-                      <tr key={index} className="border-t border-border align-top">
-                        <td className="px-2 py-1.5">{item.code}</td>
-                        <td className="px-2 py-1.5">{item.description}</td>
-                        <td className="px-2 py-1.5 text-right">{item.qty}</td>
-                        <td className="px-2 py-1.5">{item.uom}</td>
-                        <td className="px-2 py-1.5 text-right">
-                          {item.unitPrice ? formatNumber(item.unitPrice) : ""}
-                        </td>
-                        <td className="px-2 py-1.5 text-right">
-                          {item.amount ? formatNumber(item.amount) : ""}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <details
-              open={countFound(fields) === 0}
-              className="rounded-md border border-border text-sm"
-            >
-              <summary className="cursor-pointer px-3 py-2 font-medium">
-                Show all the text that was read
-              </summary>
-              <pre className="max-h-56 overflow-auto whitespace-pre-wrap border-t border-border bg-muted p-3 text-xs">
-                {state.result.text}
-              </pre>
-            </details>
+        {records.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">Use Existing PO Data</p>
+            <div className="max-h-44 space-y-2 overflow-y-auto">
+              {records.map((record) => (
+                <button
+                  key={record.id}
+                  type="button"
+                  onClick={() => applySaved(record)}
+                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-accent"
+                >
+                  <span className="font-medium">
+                    {record.data.po_number || record.data.reference || "Purchase order"}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {record.data.po_date || new Date(record.created_at).toLocaleDateString()}
+                  </span>
+                  <span className="col-span-2 truncate text-muted-foreground">
+                    {record.data.customer.company_name || "No customer"} · {record.source.file_name}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            {state.status === "error" ? "Close" : "Cancel"}
+          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" onClick={() => void extract()} disabled={!file || running}>
+            {running ? <Loader2 className="animate-spin" /> : null}
+            {running ? "Analyzing Purchase Order…" : "Extract Data"}
           </Button>
-          {fields && (
-            <Button
-              type="button"
-              onClick={() => (countFound(fields) > 0 ? onApply(fields) : onClose())}
-            >
-              {countFound(fields) > 0 ? "Apply to form" : "Continue"}
-            </Button>
-          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -48,6 +48,57 @@ export interface DocumentRecord {
   updatedAt: string;
 }
 
+export interface PurchaseOrderData {
+  po_number: string | null;
+  po_date: string | null;
+  reference: string | null;
+  quotation_ref: string | null;
+  project_id: string | null;
+  currency: string | null;
+  customer: {
+    company_name: string | null;
+    contact_person: string | null;
+    address: string | null;
+    email: string | null;
+    phone: string | null;
+    trn: string | null;
+  };
+  items: Array<{
+    item_code: string | null;
+    description: string | null;
+    details: string | null;
+    quantity: number | null;
+    unit: string | null;
+    unit_price: number | null;
+    discount: number | null;
+    vat_rate: number | null;
+    amount: number | null;
+  }>;
+  discount: number | null;
+  vat_rate: number | null;
+  vat_amount: number | null;
+  subtotal: number | null;
+  grand_total: number | null;
+  delivery_address: string | null;
+  delivery_date: string | null;
+  payment_terms: string | null;
+  notes: string | null;
+  page_count: number | null;
+}
+
+export interface SavedPurchaseOrder {
+  id: string;
+  created_at: string;
+  model: string;
+  source: {
+    file_name: string;
+    file_type: string;
+    file_size: number;
+    file_hash: string;
+  };
+  data: PurchaseOrderData;
+}
+
 export interface CompanySettings {
   name: string;
   nameArabic: string;

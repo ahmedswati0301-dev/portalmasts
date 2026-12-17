@@ -8,6 +8,7 @@ import type {
   ProfitLossPaymentStatus,
   ProfitLossRecord,
   ProfitLossRecordDraft,
+  SavedPurchaseOrder,
 } from "@/types";
 
 /**
@@ -58,3 +59,5 @@ export interface DailyTaskSheetStore {
 }
 
 export type GrnInvoiceTrackerStore = CollectionStore<GrnInvoiceRecord>;
+
+export type PurchaseOrderStore = CollectionStore<SavedPurchaseOrder>;
