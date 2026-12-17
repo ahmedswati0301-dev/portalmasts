@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { storage } from "@/services/storage";
+import { legacyGrnInvoiceTrackerStorage } from "@/services/storage";
 
 const storageKey = "ds.grn-invoice-tracker";
 
@@ -22,7 +22,7 @@ describe("GRN invoice tracker local storage seed", () => {
   it("initializes the starter POs from the shared tracker sheet", async () => {
     window.localStorage.removeItem(storageKey);
 
-    const records = await storage.grnInvoiceTracker.list();
+    const records = await legacyGrnInvoiceTrackerStorage.list();
 
     expect(records).toHaveLength(8);
     expect(records.map((record) => [record.poNumber, record.invoiceNumber])).toEqual([

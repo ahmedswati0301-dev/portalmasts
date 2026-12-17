@@ -1,5 +1,5 @@
 import { getSupabaseClient } from "@/lib/supabase";
-import { requireApprovedMember } from "@/repositories/dailyTasksRepository";
+import { requireApprovedMember } from "@/repositories/companyAccessRepository";
 import type { DailyTaskSheet } from "@/types";
 import type { Database, Json } from "@/types/database";
 

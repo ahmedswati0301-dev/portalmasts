@@ -1,23 +1,9 @@
-import { getMyAccess } from "@/services/auth";
 import { getSupabaseClient } from "@/lib/supabase";
+import { requireApprovedMember } from "@/repositories/companyAccessRepository";
 import type { DailyTask, DailyTaskDraft } from "@/types";
 import type { Database } from "@/types/database";
 
 type DailyTaskRow = Database["public"]["Tables"]["daily_tasks"]["Row"];
-
-export async function requireApprovedMember() {
-  const client = getSupabaseClient();
-  const { data, error } = await client.auth.getSession();
-  if (error) throw error;
-  if (!data.session) throw new Error("Sign in to access shared Daily Tasks.");
-
-  const access = await getMyAccess();
-  if (access?.approvalStatus !== "approved" || !access.companyId) {
-    throw new Error("An approved company membership is required to access Daily Tasks.");
-  }
-
-  return { companyId: access.companyId, userId: data.session.user.id };
-}
 
 function mapTask(row: DailyTaskRow): DailyTask {
   return {

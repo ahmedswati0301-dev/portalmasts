@@ -2,7 +2,13 @@
  * Invoice table shapes follow the columns supplied for the standalone Supabase project.
  * Other client-side table shapes remain provisional and need reconciliation against its schema.
  */
-import type { InvoiceStatus } from "./index";
+import type {
+  GrnDeliveryStatus,
+  GrnInvoiceSubmissionStatus,
+  GrnPaymentStatus,
+  GrnStatus,
+  InvoiceStatus,
+} from "./index";
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
@@ -265,6 +271,68 @@ export interface Database {
         };
         Update: Partial<Database["public"]["Tables"]["company_members"]["Insert"]>;
         Relationships: [];
+      };
+      grn_invoice_records: {
+        Row: {
+          id: string;
+          company_id: string;
+          po_number: string;
+          po_value: number;
+          delivery_status: GrnDeliveryStatus;
+          grn_status: GrnStatus;
+          grn_number: string;
+          invoice_submission: GrnInvoiceSubmissionStatus;
+          invoice_number: string;
+          invoice_date: string | null;
+          payment_status: GrnPaymentStatus;
+          expected_payment_date: string | null;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          company_id?: string;
+          po_number: string;
+          po_value: number;
+          delivery_status?: GrnDeliveryStatus;
+          grn_status?: GrnStatus;
+          grn_number?: string;
+          invoice_submission?: GrnInvoiceSubmissionStatus;
+          invoice_number?: string;
+          invoice_date?: string | null;
+          payment_status?: GrnPaymentStatus;
+          expected_payment_date?: string | null;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["grn_invoice_records"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "grn_invoice_records_company_id_fkey";
+            columns: ["company_id"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "grn_invoice_records_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "document_studio_profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "grn_invoice_records_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "document_studio_profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       daily_tasks: {
         Row: {

@@ -31,6 +31,7 @@ import { supabaseProfitLossStore } from "@/services/profitLossRecords";
 import { supabaseDailyTaskStore } from "@/services/dailyTasks";
 import { supabaseDailyTaskNotificationStore } from "@/services/dailyTaskNotifications";
 import { supabaseDailyTaskSheetStore } from "@/services/dailyTaskSheets";
+import { createSupabaseGrnInvoiceTrackerStore } from "@/services/grnInvoiceTrackerStorage";
 import { expectedPaymentDateFromInvoiceDate } from "@/services/grn-invoice-tracker";
 
 type StarterGrnInvoiceRow = Pick<
@@ -120,11 +121,17 @@ export type {
   SingletonStore,
 } from "./types";
 
+const legacyGrnInvoiceTrackerStorage: Pick<CollectionStore<GrnInvoiceRecord>, "list"> =
+  createLocalCollection<GrnInvoiceRecord>(
+    "ds.grn-invoice-tracker",
+    seedGrnInvoiceTracker,
+  );
+
 /**
  * The one place that decides where each kind of record lives.
  *
- * Tax invoices, internal Profit & Loss records, and shared Daily Tasks use Supabase.
- * Other documents and app settings stay in localStorage.
+ * Tax invoices, internal Profit & Loss records, shared Daily Tasks, and the GRN tracker use
+ * Supabase. Other documents and app settings stay in localStorage.
  */
 export const storage: {
   documents: Record<DocType, CollectionStore<DocumentRecord>>;
@@ -175,9 +182,9 @@ export const storage: {
   dailyTaskSheets: supabaseDailyTaskSheetStore,
   profitLossRecords: supabaseProfitLossStore,
   dailyTasks: supabaseDailyTaskStore,
-  grnInvoiceTracker: createLocalCollection<GrnInvoiceRecord>(
-    "ds.grn-invoice-tracker",
-    seedGrnInvoiceTracker,
+  grnInvoiceTracker: createSupabaseGrnInvoiceTrackerStore(
+    legacyGrnInvoiceTrackerStorage,
+    createLocalSingleton<Record<string, true>>("ds.grn-invoice-tracker-sync", {}),
   ),
 };
 
@@ -185,3 +192,6 @@ export const storage: {
 export const legacyTaxInvoiceStorage = createLocalCollection<DocumentRecord>(
   "ds.documents.tax_invoice",
 );
+
+/** Read-only source records retained until their company-scoped Supabase sync succeeds. */
+export { legacyGrnInvoiceTrackerStorage };
