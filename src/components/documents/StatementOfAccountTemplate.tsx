@@ -104,7 +104,6 @@ export function StatementOfAccountTemplate({
               <th>#</th>
               <th>Invoice Date</th>
               <th>Invoice No.</th>
-              <th>Customer</th>
               <th>PO Number</th>
               <th>Amount ({currency})</th>
             </tr>
@@ -112,7 +111,7 @@ export function StatementOfAccountTemplate({
           <tbody>
             {invoices.length === 0 && (
               <tr data-pdf-block>
-                <td colSpan={6} className="doc-empty-row">
+                <td colSpan={5} className="doc-empty-row">
                   No invoices selected for this statement.
                 </td>
               </tr>
@@ -122,13 +121,12 @@ export function StatementOfAccountTemplate({
                 <td className="num">{index + 1}</td>
                 <td className="num">{formatShortDate(document.date)}</td>
                 <td className="desc">{document.number}</td>
-                <td className="desc">{document.customer.name}</td>
                 <td className="desc">{document.poNumber || "—"}</td>
                 <td className="amount">{formatNumber(amount)}</td>
               </tr>
             ))}
             <tr className="doc-statement-total" data-pdf-block>
-              <td colSpan={5}>
+              <td colSpan={4}>
                 {totalLabel} ({currency})
               </td>
               <td>{formatNumber(total)}</td>

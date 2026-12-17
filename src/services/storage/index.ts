@@ -31,6 +31,7 @@ import { supabaseProfitLossStore } from "@/services/profitLossRecords";
 import { supabaseDailyTaskStore } from "@/services/dailyTasks";
 import { supabaseDailyTaskNotificationStore } from "@/services/dailyTaskNotifications";
 import { supabaseDailyTaskSheetStore } from "@/services/dailyTaskSheets";
+import { expectedPaymentDateFromInvoiceDate } from "@/services/grn-invoice-tracker";
 
 type StarterGrnInvoiceRow = Pick<
   GrnInvoiceRecord,
@@ -105,7 +106,7 @@ function seedGrnInvoiceTracker(): GrnInvoiceRecord[] {
     grnNumber: "",
     invoiceSubmission: row.invoiceSubmission ?? "Submitted",
     paymentStatus: row.paymentStatus ?? "Submitted",
-    expectedPaymentDate: "",
+    expectedPaymentDate: expectedPaymentDateFromInvoiceDate(row.invoiceDate),
     createdAt: now,
     updatedAt: now,
   }));

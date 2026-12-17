@@ -1,4 +1,4 @@
-import { Download, ExternalLink, FileText, Loader2 } from "lucide-react";
+import { Download, ExternalLink, FileText, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageTitle } from "@/components/common/ui";
@@ -11,7 +11,11 @@ import type { Party } from "@/types";
 import {
   filterStatementInvoices,
   getStatementInvoices,
+  manualEntryToStatementInvoice,
+  buildStatementTemplateWorkbook,
+  parseStatementWorkbook,
   totalStatementInvoices,
+  type ManualStatementEntry,
   type StatementPaymentFilter,
 } from "@/services/statement-of-account";
 import { downloadBlob, PAGE_HEIGHT, PAGE_WIDTH, renderDocumentPdf } from "@/services/pdf/generate";
@@ -26,7 +30,8 @@ export function StatementOfAccountStudio() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [statementDate, setStatementDate] = useState(todayIso);
-  const [paymentStatus, setPaymentStatus] = useState<StatementPaymentFilter>("all");
+  const [paymentStatus, setPaymentStatus] = useState<StatementPaymentFilter>("unpaid");
+  const [entryMode, setEntryMode] = useState<"saved" | "local">("saved");
   const [clientDetails, setClientDetails] = useState<Party>({
     name: "",
     address: "",
@@ -39,19 +44,35 @@ export function StatementOfAccountStudio() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [previewScale, setPreviewScale] = useState(1);
   const [previewHeight, setPreviewHeight] = useState(PAGE_HEIGHT);
+  const [manualEntries, setManualEntries] = useState<ManualStatementEntry[]>([]);
+  const [manualDate, setManualDate] = useState(todayIso);
+  const [manualInvoice, setManualInvoice] = useState("");
+  const [manualPo, setManualPo] = useState("");
+  const [manualAmount, setManualAmount] = useState("");
+  const importInputRef = useRef<HTMLInputElement>(null);
 
-  const statementInvoices = useMemo(
-    () => getStatementInvoices(documents.data ?? [], records.data ?? []),
-    [documents.data, records.data],
-  );
+  const statementInvoices = useMemo(() => {
+    const saved = getStatementInvoices(documents.data ?? [], records.data ?? []);
+    const local = manualEntries.map(manualEntryToStatementInvoice);
+    return [...saved, ...local].sort(
+      (a, b) =>
+        b.document.date.localeCompare(a.document.date) ||
+        a.document.number.localeCompare(b.document.number),
+    );
+  }, [documents.data, records.data, manualEntries]);
   const filteredInvoices = useMemo(
-    () =>
-      filterStatementInvoices(statementInvoices, {
+    () => {
+      const source =
+        entryMode === "local"
+          ? statementInvoices.filter(({ document }) => document.id.startsWith("manual-"))
+          : statementInvoices.filter(({ document }) => !document.id.startsWith("manual-"));
+      return filterStatementInvoices(source, {
         fromDate,
         toDate,
-        paymentStatus,
-      }),
-    [statementInvoices, fromDate, toDate, paymentStatus],
+        paymentStatus: entryMode === "local" ? "all" : paymentStatus,
+      });
+    },
+    [statementInvoices, fromDate, toDate, paymentStatus, entryMode],
   );
   const visibleInvoices = filteredInvoices.filter(
     ({ document }) => selectedIds === null || selectedIds.includes(document.id),
@@ -100,6 +121,57 @@ export function StatementOfAccountStudio() {
       filteredInvoices.forEach(({ document }) => next.add(document.id));
     }
     setSelectedIds([...next]);
+  };
+
+  const addManualEntry = () => {
+    const amount = Number(manualAmount.replace(/,/g, ""));
+    if (!manualDate) {
+      toast.error("Invoice date is required.");
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error("Enter a valid invoice amount.");
+      return;
+    }
+    setManualEntries((current) => [
+      ...current,
+      {
+        id: `manual-${crypto.randomUUID()}`,
+        invoiceDate: manualDate,
+        invoiceNumber: manualInvoice.trim(),
+        poNumber: manualPo.trim(),
+        amount,
+      },
+    ]);
+    setManualInvoice("");
+    setManualPo("");
+    setManualAmount("");
+  };
+
+  const downloadTemplate = async () => {
+    try {
+      downloadBlob(await buildStatementTemplateWorkbook(), "soa-entries-template.xlsx");
+      toast.success("SOA entry template downloaded.");
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "The template could not be downloaded.");
+    }
+  };
+
+  const importSheet = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const entries = await parseStatementWorkbook(file);
+      if (!entries.length) {
+        toast.error("No valid rows found. Use the template columns: Invoice Date, Invoice No., PO Number, Amount.");
+        return;
+      }
+      setManualEntries((current) => [...current, ...entries]);
+      toast.success(`${entries.length} local SOA ${entries.length === 1 ? "entry" : "entries"} imported.`);
+    } catch (reason) {
+      toast.error(reason instanceof Error ? reason.message : "The sheet could not be imported.");
+    } finally {
+      if (importInputRef.current) importInputRef.current.value = "";
+    }
   };
 
   const createPdf = async () => {
@@ -196,17 +268,25 @@ export function StatementOfAccountStudio() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="statement-status">Payment status</Label>
+              <Label htmlFor="statement-status">Invoice source / payment status</Label>
               <select
                 id="statement-status"
-                value={paymentStatus}
-                onChange={(event) => setPaymentStatus(event.target.value as StatementPaymentFilter)}
+                value={entryMode === "local" ? "local" : paymentStatus}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === "local") {
+                    setEntryMode("local");
+                  } else {
+                    setEntryMode("saved");
+                    setPaymentStatus(value as StatementPaymentFilter);
+                  }
+                }}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
               >
-                <option value="all">All statuses</option>
                 <option value="paid">Paid</option>
                 <option value="unpaid">Unpaid</option>
                 <option value="processing">Processing</option>
+                <option value="local">Add locally</option>
               </select>
             </div>
             <div className="space-y-2">
@@ -219,6 +299,116 @@ export function StatementOfAccountStudio() {
               />
             </div>
           </div>
+        </section>
+
+        <section className="space-y-5 rounded-md border border-border bg-card p-5 shadow-card">
+          <header className="border-b border-border pb-3">
+            <h2 className="border-l-4 border-primary pl-2.5 font-display text-base font-semibold uppercase leading-5 text-navy">
+              Local SOA Entries
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Add invoice rows manually or import them from an Excel/CSV sheet. These entries are not saved as tax invoices.
+            </p>
+          </header>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="space-y-2">
+              <Label htmlFor="manual-soa-date">Invoice date</Label>
+              <Input
+                id="manual-soa-date"
+                type="date"
+                value={manualDate}
+                onChange={(event) => setManualDate(event.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="manual-soa-number">Invoice no. (optional)</Label>
+              <Input
+                id="manual-soa-number"
+                value={manualInvoice}
+                onChange={(event) => setManualInvoice(event.target.value)}
+                placeholder="INV-001"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="manual-soa-po">PO number (optional)</Label>
+              <Input
+                id="manual-soa-po"
+                value={manualPo}
+                onChange={(event) => setManualPo(event.target.value)}
+                placeholder="PO-001"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="manual-soa-amount">Amount ({settings.data?.currency ?? "AED"})</Label>
+              <Input
+                id="manual-soa-amount"
+                type="number"
+                min="0"
+                step="0.01"
+                value={manualAmount}
+                onChange={(event) => setManualAmount(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" onClick={addManualEntry}>
+              <Plus /> Add entry
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
+              <Download /> Download sheet template
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => importInputRef.current?.click()}>
+              <Upload /> Import sheet
+            </Button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".xlsx,.csv"
+              className="hidden"
+              onChange={(event) => void importSheet(event.target.files?.[0])}
+            />
+          </div>
+
+          {manualEntries.length > 0 && (
+            <div className="max-h-52 overflow-auto rounded-md border border-border">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-muted text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2">Date</th>
+                    <th className="px-3 py-2">Invoice No.</th>
+                    <th className="px-3 py-2">PO Number</th>
+                    <th className="px-3 py-2 text-right">Amount</th>
+                    <th className="w-10 py-2"><span className="sr-only">Remove</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {manualEntries.map((entry) => (
+                    <tr key={entry.id} className="border-t border-border">
+                      <td className="px-3 py-2 whitespace-nowrap">{formatShortDate(entry.invoiceDate)}</td>
+                      <td className="px-3 py-2">{entry.invoiceNumber || "—"}</td>
+                      <td className="px-3 py-2">{entry.poNumber || "—"}</td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                        {formatMoney(entry.amount, settings.data?.currency ?? "")}
+                      </td>
+                      <td className="py-2 pr-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Remove ${entry.invoiceNumber || "local"} entry`}
+                          onClick={() => setManualEntries((current) => current.filter((item) => item.id !== entry.id))}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
 
         <section className="space-y-5 rounded-md border border-border bg-card p-5 shadow-card">
@@ -305,9 +495,15 @@ export function StatementOfAccountStudio() {
             <p className="py-5 text-sm text-muted-foreground" role="status">
               Loading invoices…
             </p>
-          ) : statementInvoices.length === 0 ? (
+          ) : (
+            entryMode === "local"
+              ? manualEntries.length === 0
+              : statementInvoices.every(({ document }) => document.id.startsWith("manual-"))
+          ) ? (
             <p className="rounded-md bg-muted p-4 text-sm text-muted-foreground">
-              No saved tax invoices or Profit &amp; Loss invoice records were found.
+              {entryMode === "local"
+                ? "No local SOA entries have been added."
+                : "No saved tax invoices or Profit & Loss invoice records were found."}
             </p>
           ) : filteredInvoices.length ? (
             <div className="max-h-[440px] overflow-auto">
@@ -319,9 +515,6 @@ export function StatementOfAccountStudio() {
                     </th>
                     <th className="py-2 pr-2" scope="col">
                       Invoice
-                    </th>
-                    <th className="py-2 pr-2" scope="col">
-                      Customer
                     </th>
                     <th className="py-2 pr-2" scope="col">
                       Date
@@ -352,7 +545,6 @@ export function StatementOfAccountStudio() {
                           {document.poNumber || "No PO"}
                         </span>
                       </td>
-                      <td className="max-w-40 truncate py-3 pr-2">{document.customer.name}</td>
                       <td className="py-3 pr-2 whitespace-nowrap">
                         {formatShortDate(document.date)}
                       </td>

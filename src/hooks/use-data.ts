@@ -8,6 +8,7 @@ import {
 import { countInvoices, listInvoices } from "@/services/invoiceService";
 import { listFinancialEntries } from "@/services/profitLossService";
 import { listCompanyUsers } from "@/services/auth";
+import { expectedPaymentDateFromInvoiceDate } from "@/services/grn-invoice-tracker";
 import {
   DAILY_TASK_NOTIFICATION_ID_PREFIX,
   toAppNotification,
@@ -107,7 +108,17 @@ export const useDailyTasks = () =>
 export const useGrnInvoiceTracker = () =>
   useQuery({
     queryKey: keys.grnInvoiceTracker,
-    queryFn: () => storage.grnInvoiceTracker.list(),
+    queryFn: async () => {
+      const records = await storage.grnInvoiceTracker.list();
+      return Promise.all(
+        records.map(async (record) => {
+          if (record.expectedPaymentDate || !record.invoiceDate) return record;
+          const expectedPaymentDate = expectedPaymentDateFromInvoiceDate(record.invoiceDate);
+          if (!expectedPaymentDate) return record;
+          return storage.grnInvoiceTracker.upsert({ ...record, expectedPaymentDate });
+        }),
+      );
+    },
   });
 
 export const useSaveGrnInvoiceRecord = () => {

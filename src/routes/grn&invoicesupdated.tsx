@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  ChartNoAxesCombined,
   ClipboardList,
   Download,
   FileSpreadsheet,
@@ -16,8 +17,11 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Label,
+  LabelList,
   Pie,
   PieChart,
+  Rectangle,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -47,6 +51,7 @@ import {
   buildGrnInvoiceWorkbook,
   currentGrnInvoiceStage,
   enforceGrnInvoiceWorkflow,
+  expectedPaymentDateFromInvoiceDate,
   parseGrnInvoiceWorkbook,
 } from "@/services/grn-invoice-tracker";
 import {
@@ -67,7 +72,8 @@ export const Route = createFileRoute("/grn&invoicesupdated")({
       { title: "GRN & Invoices — Document Studio" },
       {
         name: "description",
-        content: "Track purchase orders from delivery and GRN through invoice submission and payment.",
+        content:
+          "Track purchase orders from delivery and GRN through invoice submission and payment.",
       },
     ],
   }),
@@ -97,6 +103,7 @@ const PAYMENT_COLORS: Record<GrnPaymentStatus, string> = {
   Approved: "#8B5CF6",
   Paid: "#10B981",
 };
+const STAGE_COLORS = ["#F59E0B", "#EA580C", "#8B5CF6", "#2563EB", "#10B981"];
 
 const emptyRecord = (): GrnInvoiceRecord => {
   const now = new Date().toISOString();
@@ -166,6 +173,163 @@ function StageBadge({ stage }: { stage: string }) {
   );
 }
 
+type StageChartPoint = { stage: string; count: number };
+type PaymentChartPoint = { name: GrnPaymentStatus; value: number };
+
+function POAnalyticsCharts({
+  records,
+  stageChartData,
+  paymentChartData,
+  compact = false,
+}: {
+  records: GrnInvoiceRecord[];
+  stageChartData: StageChartPoint[];
+  paymentChartData: PaymentChartPoint[];
+  compact?: boolean;
+}) {
+  return (
+    <div className="grid gap-4 xl:grid-cols-2">
+      <SectionCard
+        title="POs by current stage"
+        actions={
+          <Badge variant="outline" className="bg-primary/5 text-primary">
+            {records.length} total
+          </Badge>
+        }
+        className="rounded-xl"
+      >
+        <p className="mb-2 text-xs text-muted-foreground">
+          Each PO appears at its first incomplete workflow step.
+        </p>
+        <div className={`w-full ${compact ? "h-[230px]" : "h-[310px]"}`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={stageChartData}
+              layout="vertical"
+              margin={{ top: 8, right: 28, left: 8, bottom: 8 }}
+            >
+              <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" horizontal={false} />
+              <XAxis
+                type="number"
+                allowDecimals={false}
+                tickLine={false}
+                axisLine={false}
+                domain={[0, "dataMax + 1"]}
+                tick={{ fill: "#64748B", fontSize: 11 }}
+              />
+              <YAxis
+                type="category"
+                dataKey="stage"
+                width={122}
+                tickLine={false}
+                axisLine={false}
+                tick={{ fill: "#475569", fontSize: 11 }}
+              />
+              <Tooltip
+                cursor={{ fill: "#F1F5F9" }}
+                formatter={(value) => [`${value} POs`, "Orders"]}
+                contentStyle={{
+                  borderRadius: 12,
+                  borderColor: "#E2E8F0",
+                  boxShadow: "0 8px 24px rgba(15, 23, 42, .12)",
+                }}
+              />
+              <Bar
+                dataKey="count"
+                name="POs"
+                background={<Rectangle fill="#F1F5F9" radius={5} />}
+                radius={[0, 6, 6, 0]}
+                barSize={compact ? 18 : 25}
+              >
+                {stageChartData.map((entry, index) => (
+                  <Cell key={entry.stage} fill={STAGE_COLORS[index] ?? "#24558A"} />
+                ))}
+                <LabelList
+                  dataKey="count"
+                  position="right"
+                  offset={8}
+                  fill="#334155"
+                  fontSize={12}
+                  fontWeight={600}
+                />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </SectionCard>
+      <SectionCard
+        title="Payment status"
+        actions={
+          <Badge variant="outline" className="bg-emerald-50 text-emerald-700">
+            {paymentChartData.length} active status
+            {paymentChartData.length === 1 ? "" : "es"}
+          </Badge>
+        }
+        className="rounded-xl"
+      >
+        <p className="mb-2 text-xs text-muted-foreground">
+          Payment actions unlock after GRN update and invoice submission.
+        </p>
+        <div className={`w-full ${compact ? "h-[210px]" : "h-[275px]"}`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={paymentChartData}
+                dataKey="value"
+                nameKey="name"
+                innerRadius={compact ? 54 : 72}
+                outerRadius={compact ? 78 : 108}
+                paddingAngle={3}
+                stroke="#FFFFFF"
+                strokeWidth={3}
+              >
+                <Label
+                  value={records.length}
+                  position="center"
+                  fill="#142D70"
+                  fontSize={compact ? 24 : 30}
+                  fontWeight={700}
+                />
+                {paymentChartData.map((entry) => (
+                  <Cell key={entry.name} fill={PAYMENT_COLORS[entry.name]} />
+                ))}
+              </Pie>
+              <Tooltip
+                formatter={(value) => [`${value} POs`, "Records"]}
+                contentStyle={{
+                  borderRadius: 12,
+                  borderColor: "#E2E8F0",
+                  boxShadow: "0 8px 24px rgba(15, 23, 42, .12)",
+                }}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {GRN_PAYMENT_STATUSES.map((status) => {
+            const count = records.filter((record) => record.paymentStatus === status).length;
+            return (
+              <div
+                key={status}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/30 px-2.5 py-2 text-xs"
+              >
+                <span className="inline-flex min-w-0 items-center gap-2">
+                  <span
+                    className="size-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: PAYMENT_COLORS[status] }}
+                  />
+                  <span className="truncate">{status}</span>
+                </span>
+                <span className="font-semibold tabular-nums text-navy">{count}</span>
+              </div>
+            );
+          })}
+        </div>
+      </SectionCard>
+    </div>
+  );
+}
+
 function GrnInvoiceTrackerPage() {
   const tracker = useGrnInvoiceTracker();
   const saveRecord = useSaveGrnInvoiceRecord();
@@ -175,6 +339,8 @@ function GrnInvoiceTrackerPage() {
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<StageFilter>("All stages");
   const [editorOpen, setEditorOpen] = useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [analyticsPreviewOpen, setAnalyticsPreviewOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<GrnInvoiceRecord | null>(null);
   const records = tracker.data ?? EMPTY_RECORDS;
   const canSubmitInvoice = editingRecord?.grnStatus === "GRN Updated";
@@ -195,7 +361,16 @@ function GrnInvoiceTrackerPage() {
   }, [records, search, stageFilter]);
 
   const openEditor = (record?: GrnInvoiceRecord) => {
-    setEditingRecord(record ? { ...record } : emptyRecord());
+    setEditingRecord(
+      record
+        ? {
+            ...record,
+            expectedPaymentDate:
+              record.expectedPaymentDate ||
+              expectedPaymentDateFromInvoiceDate(record.invoiceDate),
+          }
+        : emptyRecord(),
+    );
     setEditorOpen(true);
   };
 
@@ -285,7 +460,9 @@ function GrnInvoiceTrackerPage() {
     }
   };
 
-  const awaitingGrn = records.filter((record) => currentGrnInvoiceStage(record) === "Awaiting GRN").length;
+  const awaitingGrn = records.filter(
+    (record) => currentGrnInvoiceStage(record) === "Awaiting GRN",
+  ).length;
   const awaitingInvoice = records.filter(
     (record) => currentGrnInvoiceStage(record) === "Awaiting Invoice",
   ).length;
@@ -350,6 +527,69 @@ function GrnInvoiceTrackerPage() {
           >
             <Download /> Template
           </Button>
+          <div
+            className="relative"
+            onMouseEnter={() => setAnalyticsPreviewOpen(true)}
+            onMouseLeave={() => setAnalyticsPreviewOpen(false)}
+          >
+            <Button
+              type="button"
+              variant="outline"
+              className="border-primary/30 bg-gradient-to-r from-[#142D70] to-[#24558A] text-white shadow-md shadow-blue-950/10 transition hover:-translate-y-0.5 hover:border-[#1C3F76] hover:from-[#10245B] hover:to-[#1D477F] hover:text-white hover:shadow-lg"
+              title="Hover to preview or click to open full PO analytics"
+              aria-label="View PO analytics"
+              onClick={() => {
+                setAnalyticsPreviewOpen(false);
+                setAnalyticsOpen(true);
+              }}
+              disabled={!records.length}
+            >
+              <ChartNoAxesCombined /> Analytics
+            </Button>
+            {analyticsPreviewOpen && records.length > 0 && (
+              <div
+                role="region"
+                aria-label="PO analytics preview"
+                className="absolute right-0 top-full z-[60] mt-2 w-[min(94vw,860px)] origin-top-right animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200"
+              >
+                <div className="overflow-hidden rounded-2xl border border-[#D8E2EF] bg-background shadow-[0_24px_70px_rgba(15,35,75,0.28)]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#142D70] via-[#1D477F] to-[#126A5B] px-4 py-3.5 text-white sm:px-5">
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-9 place-items-center rounded-xl bg-white/15">
+                        <ChartNoAxesCombined className="size-5" />
+                      </span>
+                      <div>
+                        <p className="text-sm font-semibold">PO analytics preview</p>
+                        <p className="text-xs text-white/75">
+                          {records.length} purchase orders · live status overview
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="bg-white text-[#142D70] hover:bg-white/90"
+                      onClick={() => {
+                        setAnalyticsPreviewOpen(false);
+                        setAnalyticsOpen(true);
+                      }}
+                    >
+                      Open full analytics
+                      <ChartNoAxesCombined />
+                    </Button>
+                  </div>
+                  <div className="max-h-[70vh] overflow-y-auto bg-[#F4F7FB] p-3 sm:p-4">
+                    <POAnalyticsCharts
+                      records={records}
+                      stageChartData={stageChartData}
+                      paymentChartData={paymentChartData}
+                      compact
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
           <Button type="button" onClick={() => openEditor()}>
             <Plus /> Add PO
           </Button>
@@ -363,76 +603,181 @@ function GrnInvoiceTrackerPage() {
         <StatCard label="Awaiting Payment" value={String(awaitingPayment)} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <SectionCard title="POs by current stage" className="rounded-xl">
-          {records.length ? (
-            <div className="h-[270px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stageChartData} margin={{ top: 8, right: 12, left: -18, bottom: 4 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis
-                    dataKey="stage"
-                    tickLine={false}
-                    axisLine={false}
-                    interval={0}
-                    angle={-18}
-                    textAnchor="end"
-                    height={54}
-                    tick={{ fontSize: 11 }}
-                  />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={34} />
-                  <Tooltip formatter={(value) => [`${value} POs`, "Orders"]} />
-                  <Bar dataKey="count" name="POs" fill="#24558A" radius={[5, 5, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+      <Dialog open={analyticsOpen} onOpenChange={setAnalyticsOpen}>
+        <DialogContent className="max-h-[92vh] overflow-hidden p-0 sm:max-w-7xl">
+          <div className="max-h-[92vh] overflow-y-auto">
+            <div className="bg-gradient-to-r from-[#142D70] via-[#1D477F] to-[#126A5B] px-5 py-5 text-white sm:px-7">
+              <DialogHeader className="space-y-2">
+                <DialogTitle className="flex items-center gap-2 font-display text-xl uppercase text-white">
+                  <ChartNoAxesCombined className="size-5" /> PO Analytics
+                </DialogTitle>
+                <DialogDescription className="text-sm text-white/75">
+                  A live view of {records.length} purchase orders across workflow and payment
+                  stages.
+                </DialogDescription>
+              </DialogHeader>
             </div>
-          ) : (
-            <EmptyState>Add or import PO records to see stage distribution.</EmptyState>
-          )}
-        </SectionCard>
-        <SectionCard title="Payment status" className="rounded-xl">
-          {records.length ? (
-            <div className="h-[270px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={paymentChartData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={66}
-                    outerRadius={96}
-                    paddingAngle={3}
-                  >
-                    {paymentChartData.map((entry) => (
-                      <Cell key={entry.name} fill={PAYMENT_COLORS[entry.name]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => [`${value} POs`, "Records"]} />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="-mt-2 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs">
-                {GRN_PAYMENT_STATUSES.map((status) => {
-                  const count = records.filter((record) => record.paymentStatus === status).length;
-                  return (
-                    <span key={status} className="inline-flex items-center gap-1.5">
-                      <span
-                        className="size-2.5 rounded-full"
-                        style={{ backgroundColor: PAYMENT_COLORS[status] }}
-                      />
-                      {status}: {count}
-                    </span>
-                  );
-                })}
+            <div className="space-y-5 bg-[#F4F7FB] p-4 sm:p-6">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <StatCard label="Total POs" value={String(records.length)} />
+                <StatCard label="Awaiting Payment" value={String(awaitingPayment)} />
+                <StatCard
+                  label="Completed"
+                  value={String(records.filter((record) => record.paymentStatus === "Paid").length)}
+                  tone="good"
+                />
+              </div>
+              <div className="grid gap-4 xl:grid-cols-2">
+                <SectionCard
+                  title="POs by current stage"
+                  actions={
+                    <Badge variant="outline" className="bg-primary/5 text-primary">
+                      {records.length} total
+                    </Badge>
+                  }
+                  className="rounded-xl"
+                >
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Each PO appears at its first incomplete workflow step.
+                  </p>
+                  <div className="h-[310px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={stageChartData}
+                        layout="vertical"
+                        margin={{ top: 8, right: 28, left: 8, bottom: 8 }}
+                      >
+                        <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" horizontal={false} />
+                        <XAxis
+                          type="number"
+                          allowDecimals={false}
+                          tickLine={false}
+                          axisLine={false}
+                          domain={[0, "dataMax + 1"]}
+                          tick={{ fill: "#64748B", fontSize: 11 }}
+                        />
+                        <YAxis
+                          type="category"
+                          dataKey="stage"
+                          width={122}
+                          tickLine={false}
+                          axisLine={false}
+                          tick={{ fill: "#475569", fontSize: 11 }}
+                        />
+                        <Tooltip
+                          cursor={{ fill: "#F1F5F9" }}
+                          formatter={(value) => [`${value} POs`, "Orders"]}
+                          contentStyle={{
+                            borderRadius: 12,
+                            borderColor: "#E2E8F0",
+                            boxShadow: "0 8px 24px rgba(15, 23, 42, .12)",
+                          }}
+                        />
+                        <Bar
+                          dataKey="count"
+                          name="POs"
+                          background={<Rectangle fill="#F1F5F9" radius={5} />}
+                          radius={[0, 6, 6, 0]}
+                          barSize={25}
+                        >
+                          {stageChartData.map((entry, index) => (
+                            <Cell key={entry.stage} fill={STAGE_COLORS[index]} />
+                          ))}
+                          <LabelList
+                            dataKey="count"
+                            position="right"
+                            offset={8}
+                            fill="#334155"
+                            fontSize={12}
+                            fontWeight={600}
+                          />
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </SectionCard>
+                <SectionCard
+                  title="Payment status"
+                  actions={
+                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700">
+                      {paymentChartData.length} active status
+                      {paymentChartData.length === 1 ? "" : "es"}
+                    </Badge>
+                  }
+                  className="rounded-xl"
+                >
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Payment actions remain locked until GRN and invoice submission are complete.
+                  </p>
+                  <div className="h-[275px] w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={paymentChartData}
+                          dataKey="value"
+                          nameKey="name"
+                          innerRadius={72}
+                          outerRadius={108}
+                          paddingAngle={3}
+                          stroke="#FFFFFF"
+                          strokeWidth={3}
+                        >
+                          <Label
+                            value={records.length}
+                            position="center"
+                            fill="#142D70"
+                            fontSize={30}
+                            fontWeight={700}
+                          />
+                          {paymentChartData.map((entry) => (
+                            <Cell key={entry.name} fill={PAYMENT_COLORS[entry.name]} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          formatter={(value) => [`${value} POs`, "Records"]}
+                          contentStyle={{
+                            borderRadius: 12,
+                            borderColor: "#E2E8F0",
+                            boxShadow: "0 8px 24px rgba(15, 23, 42, .12)",
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {GRN_PAYMENT_STATUSES.map((status) => {
+                      const count = records.filter(
+                        (record) => record.paymentStatus === status,
+                      ).length;
+                      return (
+                        <div
+                          key={status}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/30 px-2.5 py-2 text-xs"
+                        >
+                          <span className="inline-flex min-w-0 items-center gap-2">
+                            <span
+                              className="size-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: PAYMENT_COLORS[status] }}
+                            />
+                            <span className="truncate">{status}</span>
+                          </span>
+                          <span className="font-semibold tabular-nums text-navy">{count}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </SectionCard>
               </div>
             </div>
-          ) : (
-            <EmptyState>Add or import PO records to see payment status.</EmptyState>
-          )}
-        </SectionCard>
-      </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {tracker.isError && (
-        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+        <p
+          role="alert"
+          className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+        >
           {tracker.error.message}
         </p>
       )}
@@ -495,16 +840,22 @@ function GrnInvoiceTrackerPage() {
                 <tr className="text-white">
                   <th className="bg-[#24558A] px-3 py-3 text-left font-semibold">S No</th>
                   <th className="bg-[#24558A] px-3 py-3 text-left font-semibold">PO Number</th>
-                  <th className="bg-[#24558A] px-3 py-3 text-right font-semibold">PO Value (PKR)</th>
+                  <th className="bg-[#24558A] px-3 py-3 text-right font-semibold">
+                    PO Value (PKR)
+                  </th>
                   <th className="bg-[#24558A] px-3 py-3 text-left font-semibold">Current Stage</th>
                   <th className="bg-[#08775E] px-3 py-3 text-left font-semibold">Delivery</th>
                   <th className="bg-[#94360F] px-3 py-3 text-left font-semibold">GRN Status</th>
                   <th className="bg-[#94360F] px-3 py-3 text-left font-semibold">GRN Number</th>
-                  <th className="bg-[#5141A5] px-3 py-3 text-left font-semibold">Invoice Submission</th>
+                  <th className="bg-[#5141A5] px-3 py-3 text-left font-semibold">
+                    Invoice Submission
+                  </th>
                   <th className="bg-[#5141A5] px-3 py-3 text-left font-semibold">Invoice Number</th>
                   <th className="bg-[#5141A5] px-3 py-3 text-left font-semibold">Invoice Date</th>
                   <th className="bg-[#0A713F] px-3 py-3 text-left font-semibold">Payment</th>
-                  <th className="bg-[#0A713F] px-3 py-3 text-left font-semibold">Expected Payment</th>
+                  <th className="bg-[#0A713F] px-3 py-3 text-left font-semibold">
+                    Expected Payment
+                  </th>
                   <th className="bg-[#203A66] px-3 py-3 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
@@ -519,14 +870,27 @@ function GrnInvoiceTrackerPage() {
                     <td className="px-3 py-3">
                       <StageBadge stage={currentGrnInvoiceStage(record)} />
                     </td>
-                    <td className="px-3 py-3"><StatusBadge>{record.deliveryStatus}</StatusBadge></td>
-                    <td className="px-3 py-3"><StatusBadge>{record.grnStatus}</StatusBadge></td>
+                    <td className="px-3 py-3">
+                      <StatusBadge>{record.deliveryStatus}</StatusBadge>
+                    </td>
+                    <td className="px-3 py-3">
+                      <StatusBadge>{record.grnStatus}</StatusBadge>
+                    </td>
                     <td className="px-3 py-3">{record.grnNumber || "—"}</td>
-                    <td className="px-3 py-3"><StatusBadge>{record.invoiceSubmission}</StatusBadge></td>
+                    <td className="px-3 py-3">
+                      <StatusBadge>{record.invoiceSubmission}</StatusBadge>
+                    </td>
                     <td className="px-3 py-3">{record.invoiceNumber || "—"}</td>
                     <td className="px-3 py-3">{displayDate(record.invoiceDate)}</td>
-                    <td className="px-3 py-3"><StatusBadge>{record.paymentStatus}</StatusBadge></td>
-                    <td className="px-3 py-3">{displayDate(record.expectedPaymentDate)}</td>
+                    <td className="px-3 py-3">
+                      <StatusBadge>{record.paymentStatus}</StatusBadge>
+                    </td>
+                    <td className="px-3 py-3">
+                      {displayDate(
+                        record.expectedPaymentDate ||
+                          expectedPaymentDateFromInvoiceDate(record.invoiceDate),
+                      )}
+                    </td>
                     <td className="px-3 py-3">
                       <div className="flex justify-end gap-1">
                         <Button
@@ -589,7 +953,9 @@ function GrnInvoiceTrackerPage() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle className="font-display uppercase text-navy">
-              {records.some((record) => record.id === editingRecord?.id) ? "Edit PO record" : "Add PO record"}
+              {records.some((record) => record.id === editingRecord?.id)
+                ? "Edit PO record"
+                : "Add PO record"}
             </DialogTitle>
             <DialogDescription>
               Update the purchase order as it moves through delivery, GRN, invoice and payment.
@@ -634,7 +1000,9 @@ function GrnInvoiceTrackerPage() {
                     }
                     className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
-                    {GRN_DELIVERY_STATUSES.map((status) => <option key={status}>{status}</option>)}
+                    {GRN_DELIVERY_STATUSES.map((status) => (
+                      <option key={status}>{status}</option>
+                    ))}
                   </select>
                 </Field>
                 <Field label="GRN Status" htmlFor="tracker-grn-status">
@@ -649,14 +1017,18 @@ function GrnInvoiceTrackerPage() {
                           ? {
                               invoiceSubmission: "Not Submitted" as const,
                               paymentStatus: "Not Started" as const,
-                              expectedPaymentDate: "",
+                              expectedPaymentDate: expectedPaymentDateFromInvoiceDate(
+                                editingRecord.invoiceDate,
+                              ),
                             }
                           : {}),
                       })
                     }
                     className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
-                    {GRN_STATUSES.map((status) => <option key={status}>{status}</option>)}
+                    {GRN_STATUSES.map((status) => (
+                      <option key={status}>{status}</option>
+                    ))}
                   </select>
                 </Field>
                 <Field label="GRN Number" htmlFor="tracker-grn-number">
@@ -678,16 +1050,25 @@ function GrnInvoiceTrackerPage() {
                         ...editingRecord,
                         invoiceSubmission: event.target.value as GrnInvoiceSubmissionStatus,
                         ...(event.target.value === "Not Submitted"
-                          ? { paymentStatus: "Not Started" as const, expectedPaymentDate: "" }
+                          ? {
+                              paymentStatus: "Not Started" as const,
+                              expectedPaymentDate: expectedPaymentDateFromInvoiceDate(
+                                editingRecord.invoiceDate,
+                              ),
+                            }
                           : {}),
                       })
                     }
                     className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
-                    {GRN_INVOICE_SUBMISSION_STATUSES.map((status) => <option key={status}>{status}</option>)}
+                    {GRN_INVOICE_SUBMISSION_STATUSES.map((status) => (
+                      <option key={status}>{status}</option>
+                    ))}
                   </select>
                   {!canSubmitInvoice && (
-                    <p className="text-xs text-amber-700">Locked until GRN is marked GRN Updated.</p>
+                    <p className="text-xs text-amber-700">
+                      Locked until GRN is marked GRN Updated.
+                    </p>
                   )}
                 </Field>
                 <Field label="Invoice Number" htmlFor="tracker-invoice-number">
@@ -705,7 +1086,13 @@ function GrnInvoiceTrackerPage() {
                     type="date"
                     value={editingRecord.invoiceDate}
                     onChange={(event) =>
-                      setEditingRecord({ ...editingRecord, invoiceDate: event.target.value })
+                      setEditingRecord({
+                        ...editingRecord,
+                        invoiceDate: event.target.value,
+                        expectedPaymentDate: expectedPaymentDateFromInvoiceDate(
+                          event.target.value,
+                        ),
+                      })
                     }
                   />
                 </Field>
@@ -725,7 +1112,9 @@ function GrnInvoiceTrackerPage() {
                     }
                     className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
-                    {GRN_PAYMENT_STATUSES.map((status) => <option key={status}>{status}</option>)}
+                    {GRN_PAYMENT_STATUSES.map((status) => (
+                      <option key={status}>{status}</option>
+                    ))}
                   </select>
                   {!canUpdatePayment && (
                     <p className="text-xs text-amber-700">
@@ -742,7 +1131,10 @@ function GrnInvoiceTrackerPage() {
                     value={editingRecord.expectedPaymentDate}
                     disabled={!canUpdatePayment}
                     onChange={(event) =>
-                      setEditingRecord({ ...editingRecord, expectedPaymentDate: event.target.value })
+                      setEditingRecord({
+                        ...editingRecord,
+                        expectedPaymentDate: event.target.value,
+                      })
                     }
                   />
                 </Field>

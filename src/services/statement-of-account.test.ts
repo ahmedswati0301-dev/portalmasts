@@ -3,6 +3,8 @@ import type { DocumentRecord, ProfitLossRecord } from "@/types";
 import {
   filterStatementInvoices,
   getStatementInvoices,
+  manualEntryToStatementInvoice,
+  parseStatementWorkbook,
   totalStatementInvoices,
 } from "./statement-of-account";
 
@@ -153,6 +155,42 @@ describe("statement of account invoices", () => {
         number: "MANUAL-001",
         customer: { name: "Record Customer", trn: "TRN-1" },
       },
+    });
+  });
+
+  it("converts a local entry into an SOA row without saving a tax invoice", () => {
+    const result = manualEntryToStatementInvoice({
+      id: "manual-1",
+      invoiceDate: "2026-12-17",
+      invoiceNumber: "MANUAL-1",
+      poNumber: "PO-1",
+      amount: 1250.5,
+    });
+
+    expect(result.amount).toBe(1250.5);
+    expect(result.paymentStatus).toBe("unrecorded");
+    expect(result.document).toMatchObject({
+      id: "manual-1",
+      number: "MANUAL-1",
+      date: "2026-12-17",
+      poNumber: "PO-1",
+    });
+  });
+
+  it("imports CSV SOA entries using the template headers", async () => {
+    const file = new File(
+      ["Invoice Date,Invoice No.,PO Number,Amount (AED)\n2026-12-17,INV-9,PO-9,1250.50\n"],
+      "soa.csv",
+      { type: "text/csv" },
+    );
+
+    const entries = await parseStatementWorkbook(file);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      invoiceDate: "2026-12-17",
+      invoiceNumber: "INV-9",
+      poNumber: "PO-9",
+      amount: 1250.5,
     });
   });
 });

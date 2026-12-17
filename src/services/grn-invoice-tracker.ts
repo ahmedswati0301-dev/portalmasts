@@ -29,23 +29,50 @@ export function currentGrnInvoiceStage(record: GrnInvoiceRecord) {
   return "Completed";
 }
 
+export function expectedPaymentDateFromInvoiceDate(invoiceDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(invoiceDate);
+  if (!match) return "";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const originalDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    originalDate.getUTCFullYear() !== year ||
+    originalDate.getUTCMonth() !== month - 1 ||
+    originalDate.getUTCDate() !== day
+  ) {
+    return "";
+  }
+  const targetYear = year + Math.floor(month / 12);
+  const targetMonth = month % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const targetDate = new Date(Date.UTC(targetYear, targetMonth, Math.min(day, lastDay)));
+  return [
+    targetDate.getUTCFullYear(),
+    String(targetDate.getUTCMonth() + 1).padStart(2, "0"),
+    String(targetDate.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 export function enforceGrnInvoiceWorkflow(record: GrnInvoiceRecord): GrnInvoiceRecord {
+  const expectedPaymentDate =
+    record.expectedPaymentDate || expectedPaymentDateFromInvoiceDate(record.invoiceDate);
   if (record.grnStatus !== "GRN Updated") {
     return {
       ...record,
       invoiceSubmission: "Not Submitted",
       paymentStatus: "Not Started",
-      expectedPaymentDate: "",
+      expectedPaymentDate,
     };
   }
   if (record.invoiceSubmission !== "Submitted") {
     return {
       ...record,
       paymentStatus: "Not Started",
-      expectedPaymentDate: "",
+      expectedPaymentDate,
     };
   }
-  return record;
+  return { ...record, expectedPaymentDate };
 }
 
 export async function buildGrnInvoiceWorkbook(records: GrnInvoiceRecord[]): Promise<Blob> {
@@ -94,6 +121,8 @@ export async function buildGrnInvoiceWorkbook(records: GrnInvoiceRecord[]): Prom
   sheet.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3 + records.length, column: headers.length } };
 
   records.forEach((record, index) => {
+    const expectedPaymentDate =
+      record.expectedPaymentDate || expectedPaymentDateFromInvoiceDate(record.invoiceDate);
     const row = sheet.addRow([
       index + 1,
       record.poNumber,
@@ -106,7 +135,7 @@ export async function buildGrnInvoiceWorkbook(records: GrnInvoiceRecord[]): Prom
       record.invoiceNumber,
       record.invoiceDate ? new Date(`${record.invoiceDate}T00:00:00`) : "",
       record.paymentStatus,
-      record.expectedPaymentDate ? new Date(`${record.expectedPaymentDate}T00:00:00`) : "",
+      expectedPaymentDate ? new Date(`${expectedPaymentDate}T00:00:00`) : "",
     ]);
     row.getCell(3).numFmt = '"PKR" #,##0.00';
     for (const column of [10, 12]) row.getCell(column).numFmt = "dd-mmm-yyyy";
@@ -257,6 +286,12 @@ export async function parseGrnInvoiceWorkbook(buffer: ArrayBuffer): Promise<GrnI
         ? undefined
         : row.getCell(columns[field]!).value;
     const now = new Date().toISOString();
+    const invoiceDate = parseDate(getValue("invoiceDate"), rowNumber, "Invoice Date");
+    const expectedPaymentDate = parseDate(
+      getValue("expectedPaymentDate"),
+      rowNumber,
+      "Expected Payment Date",
+    );
     records.push({
       id: crypto.randomUUID(),
       poNumber,
@@ -281,18 +316,14 @@ export async function parseGrnInvoiceWorkbook(buffer: ArrayBuffer): Promise<GrnI
         "Invoice Submission",
       ),
       invoiceNumber: text(getValue("invoiceNumber")),
-      invoiceDate: parseDate(getValue("invoiceDate"), rowNumber, "Invoice Date"),
+      invoiceDate,
       paymentStatus: parseStatus<GrnPaymentStatus>(
         getValue("paymentStatus"),
         ["Not Started", "Submitted", "Invoiced", "Approved", "Paid"],
         rowNumber,
         "Payment Status",
       ),
-      expectedPaymentDate: parseDate(
-        getValue("expectedPaymentDate"),
-        rowNumber,
-        "Expected Payment Date",
-      ),
+      expectedPaymentDate: expectedPaymentDate || expectedPaymentDateFromInvoiceDate(invoiceDate),
       createdAt: now,
       updatedAt: now,
     });
