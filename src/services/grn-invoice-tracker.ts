@@ -95,7 +95,8 @@ export async function buildGrnInvoiceWorkbook(records: GrnInvoiceRecord[]): Prom
     { width: 24 },
   ];
   sheet.mergeCells(1, 1, 1, headers.length);
-  sheet.getCell(1, 1).value = "PO Status Tracker | PO Confirmed > Delivery > GRN > Invoice > Payment";
+  sheet.getCell(1, 1).value =
+    "PO Status Tracker | PO Confirmed > Delivery > GRN > Invoice > Payment";
   sheet.getCell(1, 1).font = { bold: true, color: { argb: "FFFFFFFF" }, size: 14 };
   sheet.getCell(1, 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF203A66" } };
   sheet.getRow(1).height = 28;
@@ -118,7 +119,10 @@ export async function buildGrnInvoiceWorkbook(records: GrnInvoiceRecord[]): Prom
     cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
   });
   sheet.views = [{ state: "frozen", ySplit: 3 }];
-  sheet.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3 + records.length, column: headers.length } };
+  sheet.autoFilter = {
+    from: { row: 3, column: 1 },
+    to: { row: 3 + records.length, column: headers.length },
+  };
 
   records.forEach((record, index) => {
     const expectedPaymentDate =
@@ -151,7 +155,9 @@ export async function buildGrnInvoiceWorkbook(records: GrnInvoiceRecord[]): Prom
 }
 
 function normalizeHeader(value: unknown) {
-  return String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
 }
 
 function cellValue(value: unknown): unknown {
@@ -209,7 +215,9 @@ function parseStatus<T extends string>(
   rowNumber: number,
   label: string,
 ): T {
-  const normalized = text(value).toLowerCase().replace(/[^a-z]/g, "");
+  const normalized = text(value)
+    .toLowerCase()
+    .replace(/[^a-z]/g, "");
   if (!normalized) return accepted[0]!;
   if (normalized === "pending" || normalized === "notstarted") {
     const pending = accepted.find((status) =>
@@ -220,7 +228,9 @@ function parseStatus<T extends string>(
     if (pending) return pending;
     return accepted.find((status) => status === "Pending") ?? accepted[0]!;
   }
-  const status = accepted.find((candidate) => candidate.toLowerCase().replace(/[^a-z]/g, "") === normalized);
+  const status = accepted.find(
+    (candidate) => candidate.toLowerCase().replace(/[^a-z]/g, "") === normalized,
+  );
   if (!status) throw new Error(`Row ${rowNumber}: unknown ${label} "${text(value)}".`);
   return status;
 }
@@ -254,10 +264,7 @@ export async function parseGrnInvoiceWorkbook(buffer: ArrayBuffer): Promise<GrnI
   for (let rowNumber = 1; rowNumber <= Math.min(sheet.rowCount, 10); rowNumber += 1) {
     const rowValues = sheet.getRow(rowNumber).values as unknown[];
     const found = Object.fromEntries(
-      Object.entries(aliases).map(([field, names]) => [
-        field,
-        findHeaderColumn(rowValues, names),
-      ]),
+      Object.entries(aliases).map(([field, names]) => [field, findHeaderColumn(rowValues, names)]),
     );
     if (found["poNumber"] !== -1 && found["poValue"] !== -1) {
       headerRowNumber = rowNumber;

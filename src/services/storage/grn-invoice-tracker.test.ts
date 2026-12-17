@@ -48,6 +48,7 @@ describe("GRN invoice tracker local storage seed", () => {
     expect(records[0]).toMatchObject({
       grnStatus: "Waiting for GRN",
       invoiceSubmission: "Not Submitted",
+      expectedPaymentDate: "2027-01-14",
     });
     expect(JSON.parse(window.localStorage.getItem(storageKey) ?? "[]")).toHaveLength(8);
   });

@@ -366,8 +366,7 @@ function GrnInvoiceTrackerPage() {
         ? {
             ...record,
             expectedPaymentDate:
-              record.expectedPaymentDate ||
-              expectedPaymentDateFromInvoiceDate(record.invoiceDate),
+              record.expectedPaymentDate || expectedPaymentDateFromInvoiceDate(record.invoiceDate),
           }
         : emptyRecord(),
     );
@@ -1089,9 +1088,7 @@ function GrnInvoiceTrackerPage() {
                       setEditingRecord({
                         ...editingRecord,
                         invoiceDate: event.target.value,
-                        expectedPaymentDate: expectedPaymentDateFromInvoiceDate(
-                          event.target.value,
-                        ),
+                        expectedPaymentDate: expectedPaymentDateFromInvoiceDate(event.target.value),
                       })
                     }
                   />

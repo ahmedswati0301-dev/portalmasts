@@ -4,6 +4,7 @@ import {
   buildGrnInvoiceWorkbook,
   currentGrnInvoiceStage,
   enforceGrnInvoiceWorkflow,
+  expectedPaymentDateFromInvoiceDate,
   parseGrnInvoiceWorkbook,
 } from "./grn-invoice-tracker";
 
@@ -66,7 +67,7 @@ describe("GRN and invoice tracker", () => {
     ).toMatchObject({
       invoiceSubmission: "Not Submitted",
       paymentStatus: "Not Started",
-      expectedPaymentDate: "",
+      expectedPaymentDate: "2027-01-15",
     });
     expect(
       enforceGrnInvoiceWorkflow({
@@ -75,7 +76,17 @@ describe("GRN and invoice tracker", () => {
         paymentStatus: "Approved",
         expectedPaymentDate: "2027-01-15",
       }),
-    ).toMatchObject({ paymentStatus: "Not Started", expectedPaymentDate: "" });
+    ).toMatchObject({ paymentStatus: "Not Started", expectedPaymentDate: "2027-01-15" });
+  });
+
+  it("defaults payment due dates to one calendar month after the invoice date", () => {
+    expect(expectedPaymentDateFromInvoiceDate("2026-12-14")).toBe("2027-01-14");
+    expect(expectedPaymentDateFromInvoiceDate("2026-01-31")).toBe("2026-02-28");
+    expect(expectedPaymentDateFromInvoiceDate("2024-01-31")).toBe("2024-02-29");
+    expect(expectedPaymentDateFromInvoiceDate("")).toBe("");
+    expect(
+      enforceGrnInvoiceWorkflow({ ...sampleRecord, expectedPaymentDate: "" }).expectedPaymentDate,
+    ).toBe("2027-01-14");
   });
 
   it("exports a tracker workbook that can be imported without losing PO details", async () => {

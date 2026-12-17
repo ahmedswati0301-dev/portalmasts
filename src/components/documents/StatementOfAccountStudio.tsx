@@ -18,7 +18,13 @@ import {
   type ManualStatementEntry,
   type StatementPaymentFilter,
 } from "@/services/statement-of-account";
-import { downloadBlob, PAGE_HEIGHT, PAGE_WIDTH, renderDocumentPdf } from "@/services/pdf/generate";
+import {
+  downloadBlob,
+  fitDocumentToOnePage,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  renderDocumentPdf,
+} from "@/services/pdf/generate";
 import { StatementOfAccountTemplate } from "./StatementOfAccountTemplate";
 
 export function StatementOfAccountStudio() {
@@ -50,6 +56,7 @@ export function StatementOfAccountStudio() {
   const [manualPo, setManualPo] = useState("");
   const [manualAmount, setManualAmount] = useState("");
   const importInputRef = useRef<HTMLInputElement>(null);
+  const [fitOnePage, setFitOnePage] = useState(false);
 
   const statementInvoices = useMemo(() => {
     const saved = getStatementInvoices(documents.data ?? [], records.data ?? []);
@@ -92,15 +99,24 @@ export function StatementOfAccountStudio() {
     if (!frame || !page) return;
 
     const measure = () => {
+      if (fitOnePage) fitDocumentToOnePage(page);
       setPreviewScale(Math.min(1, frame.clientWidth / PAGE_WIDTH));
       setPreviewHeight(page.offsetHeight);
     };
+    if (!fitOnePage) {
+      const body = page.querySelector<HTMLElement>(".doc-body");
+      if (body) {
+        body.style.removeProperty("zoom");
+        body.style.removeProperty("width");
+      }
+      page.style.removeProperty("--doc-fit-scale");
+    }
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
     observer.observe(page);
     return () => observer.disconnect();
-  }, [visibleInvoices.length, settings.data, statementDate]);
+  }, [visibleInvoices.length, settings.data, statementDate, fitOnePage]);
 
   const toggleInvoice = (id: string, checked: boolean) => {
     const next = new Set(selectedIds ?? statementInvoices.map(({ document }) => document.id));
@@ -298,6 +314,29 @@ export function StatementOfAccountStudio() {
                 onChange={(event) => setStatementDate(event.target.value)}
               />
             </div>
+          </div>
+        </section>
+
+        <section className="space-y-3 rounded-md border border-border bg-card p-5 shadow-card">
+          <header className="border-b border-border pb-3">
+            <h2 className="border-l-4 border-primary pl-2.5 font-display text-base font-semibold uppercase leading-5 text-navy">
+              Page Settings
+            </h2>
+          </header>
+          <div className="space-y-2">
+            <Label htmlFor="statement-page-layout">Page layout</Label>
+            <select
+              id="statement-page-layout"
+              value={fitOnePage ? "one-page" : "automatic"}
+              onChange={(event) => setFitOnePage(event.target.value === "one-page")}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            >
+              <option value="automatic">Automatic (current behavior)</option>
+              <option value="one-page">Fit to 1 page</option>
+            </select>
+            <p className="text-xs text-muted-foreground">
+              Fit to 1 page scales the statement content to stay on one A4 page.
+            </p>
           </div>
         </section>
 
@@ -608,7 +647,11 @@ export function StatementOfAccountStudio() {
                   transformOrigin: "top left",
                 }}
               >
-                <div ref={pageRef} className="doc" data-testid="statement-page">
+                <div
+                  ref={pageRef}
+                  className={`doc${fitOnePage ? " doc--fit-one-page" : ""}`}
+                  data-testid="statement-page"
+                >
                   <StatementOfAccountTemplate
                     invoices={visibleInvoices}
                     settings={settings.data}
