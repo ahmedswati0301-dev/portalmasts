@@ -11,6 +11,18 @@ import {
   Trash2,
 } from "lucide-react";
 import { useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { toast } from "sonner";
 import { EmptyState, Field, PageTitle, SectionCard, StatCard } from "@/components/common/ui";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +46,7 @@ import { downloadBlob } from "@/services/pdf/generate";
 import {
   buildGrnInvoiceWorkbook,
   currentGrnInvoiceStage,
+  enforceGrnInvoiceWorkflow,
   parseGrnInvoiceWorkbook,
 } from "@/services/grn-invoice-tracker";
 import {
@@ -69,6 +82,22 @@ type StageFilter =
   | "Awaiting Payment"
   | "Completed";
 
+const EMPTY_RECORDS: GrnInvoiceRecord[] = [];
+const WORKFLOW_STAGES = [
+  "Awaiting Delivery",
+  "Awaiting GRN",
+  "Awaiting Invoice",
+  "Awaiting Payment",
+  "Completed",
+] as const;
+const PAYMENT_COLORS: Record<GrnPaymentStatus, string> = {
+  "Not Started": "#94A3B8",
+  Submitted: "#3B82F6",
+  Invoiced: "#F59E0B",
+  Approved: "#8B5CF6",
+  Paid: "#10B981",
+};
+
 const emptyRecord = (): GrnInvoiceRecord => {
   const now = new Date().toISOString();
   return {
@@ -76,12 +105,12 @@ const emptyRecord = (): GrnInvoiceRecord => {
     poNumber: "",
     poValue: 0,
     deliveryStatus: "Pending",
-    grnStatus: "Pending",
+    grnStatus: "Waiting for GRN",
     grnNumber: "",
-    invoiceSubmission: "Pending",
+    invoiceSubmission: "Not Submitted",
     invoiceNumber: "",
     invoiceDate: "",
-    paymentStatus: "Pending",
+    paymentStatus: "Not Started",
     expectedPaymentDate: "",
     createdAt: now,
     updatedAt: now,
@@ -110,9 +139,12 @@ function StatusBadge({ children }: { children: string }) {
     children === "Delivered" ||
     children === "GRN Updated" ||
     children === "Submitted" ||
+    children === "Approved" ||
     children === "Paid"
       ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-      : "border-slate-200 bg-slate-50 text-slate-600";
+      : children === "Invoiced"
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : "border-slate-200 bg-slate-50 text-slate-600";
   return (
     <Badge variant="outline" className={`whitespace-nowrap font-medium ${tone}`}>
       {children}
@@ -144,21 +176,22 @@ function GrnInvoiceTrackerPage() {
   const [stageFilter, setStageFilter] = useState<StageFilter>("All stages");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<GrnInvoiceRecord | null>(null);
-  const records = tracker.data ?? [];
+  const records = tracker.data ?? EMPTY_RECORDS;
+  const canSubmitInvoice = editingRecord?.grnStatus === "GRN Updated";
+  const canUpdatePayment = canSubmitInvoice && editingRecord?.invoiceSubmission === "Submitted";
 
   const filteredRecords = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return records
-      .filter((record) => {
-        const matchesQuery =
-          !query ||
-          [record.poNumber, record.grnNumber, record.invoiceNumber]
-            .some((value) => value.toLowerCase().includes(query));
-        const matchesStage =
-          stageFilter === "All stages" || currentGrnInvoiceStage(record) === stageFilter;
-        return matchesQuery && matchesStage;
-      })
-      .sort((a, b) => a.poNumber.localeCompare(b.poNumber));
+    return records.filter((record) => {
+      const matchesQuery =
+        !query ||
+        [record.poNumber, record.grnNumber, record.invoiceNumber].some((value) =>
+          value.toLowerCase().includes(query),
+        );
+      const matchesStage =
+        stageFilter === "All stages" || currentGrnInvoiceStage(record) === stageFilter;
+      return matchesQuery && matchesStage;
+    });
   }, [records, search, stageFilter]);
 
   const openEditor = (record?: GrnInvoiceRecord) => {
@@ -187,7 +220,7 @@ function GrnInvoiceTrackerPage() {
     }
     try {
       await saveRecord.mutateAsync({
-        ...editingRecord,
+        ...enforceGrnInvoiceWorkflow(editingRecord),
         poNumber: editingRecord.poNumber.trim(),
         updatedAt: new Date().toISOString(),
       });
@@ -223,7 +256,8 @@ function GrnInvoiceTrackerPage() {
         records.map((record) => [record.poNumber.trim().toLowerCase(), record]),
       );
       const importedByPo = new Map<string, GrnInvoiceRecord>();
-      for (const record of imported) {
+      for (const rawRecord of imported) {
+        const record = enforceGrnInvoiceWorkflow(rawRecord);
         const key = record.poNumber.trim().toLowerCase();
         const existing = importedByPo.get(key) ?? currentByPo.get(key);
         importedByPo.set(key, {
@@ -258,6 +292,14 @@ function GrnInvoiceTrackerPage() {
   const awaitingPayment = records.filter(
     (record) => currentGrnInvoiceStage(record) === "Awaiting Payment",
   ).length;
+  const stageChartData = WORKFLOW_STAGES.map((stage) => ({
+    stage,
+    count: records.filter((record) => currentGrnInvoiceStage(record) === stage).length,
+  }));
+  const paymentChartData = GRN_PAYMENT_STATUSES.map((status) => ({
+    name: status,
+    value: records.filter((record) => record.paymentStatus === status).length,
+  })).filter((status) => status.value > 0);
 
   return (
     <div className="space-y-6">
@@ -321,6 +363,74 @@ function GrnInvoiceTrackerPage() {
         <StatCard label="Awaiting Payment" value={String(awaitingPayment)} />
       </div>
 
+      <div className="grid gap-4 xl:grid-cols-2">
+        <SectionCard title="POs by current stage" className="rounded-xl">
+          {records.length ? (
+            <div className="h-[270px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stageChartData} margin={{ top: 8, right: 12, left: -18, bottom: 4 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="stage"
+                    tickLine={false}
+                    axisLine={false}
+                    interval={0}
+                    angle={-18}
+                    textAnchor="end"
+                    height={54}
+                    tick={{ fontSize: 11 }}
+                  />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={34} />
+                  <Tooltip formatter={(value) => [`${value} POs`, "Orders"]} />
+                  <Bar dataKey="count" name="POs" fill="#24558A" radius={[5, 5, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <EmptyState>Add or import PO records to see stage distribution.</EmptyState>
+          )}
+        </SectionCard>
+        <SectionCard title="Payment status" className="rounded-xl">
+          {records.length ? (
+            <div className="h-[270px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={paymentChartData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={66}
+                    outerRadius={96}
+                    paddingAngle={3}
+                  >
+                    {paymentChartData.map((entry) => (
+                      <Cell key={entry.name} fill={PAYMENT_COLORS[entry.name]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(value) => [`${value} POs`, "Records"]} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="-mt-2 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs">
+                {GRN_PAYMENT_STATUSES.map((status) => {
+                  const count = records.filter((record) => record.paymentStatus === status).length;
+                  return (
+                    <span key={status} className="inline-flex items-center gap-1.5">
+                      <span
+                        className="size-2.5 rounded-full"
+                        style={{ backgroundColor: PAYMENT_COLORS[status] }}
+                      />
+                      {status}: {count}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <EmptyState>Add or import PO records to see payment status.</EmptyState>
+          )}
+        </SectionCard>
+      </div>
+
       {tracker.isError && (
         <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
           {tracker.error.message}
@@ -336,6 +446,10 @@ function GrnInvoiceTrackerPage() {
         }
         className="overflow-hidden rounded-xl"
       >
+        <p className="mb-4 text-xs text-muted-foreground">
+          Select <span className="font-semibold text-foreground">Update</span> on any PO to change
+          its delivery, GRN, invoice submission or payment status.
+        </p>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <Field label="Search PO, GRN or invoice number" htmlFor="grn-search" className="flex-1">
             <div className="relative">
@@ -418,11 +532,11 @@ function GrnInvoiceTrackerPage() {
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
-                          aria-label={`Edit PO ${record.poNumber}`}
+                          size="sm"
+                          aria-label={`Update status and details for PO ${record.poNumber}`}
                           onClick={() => openEditor(record)}
                         >
-                          <Pencil className="size-4" />
+                          <Pencil className="size-4" /> Update
                         </Button>
                         <Button
                           type="button"
@@ -528,7 +642,17 @@ function GrnInvoiceTrackerPage() {
                     id="tracker-grn-status"
                     value={editingRecord.grnStatus}
                     onChange={(event) =>
-                      setEditingRecord({ ...editingRecord, grnStatus: event.target.value as GrnStatus })
+                      setEditingRecord({
+                        ...editingRecord,
+                        grnStatus: event.target.value as GrnStatus,
+                        ...(event.target.value === "Waiting for GRN"
+                          ? {
+                              invoiceSubmission: "Not Submitted" as const,
+                              paymentStatus: "Not Started" as const,
+                              expectedPaymentDate: "",
+                            }
+                          : {}),
+                      })
                     }
                     className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
@@ -548,16 +672,23 @@ function GrnInvoiceTrackerPage() {
                   <select
                     id="tracker-invoice-submission"
                     value={editingRecord.invoiceSubmission}
+                    disabled={!canSubmitInvoice}
                     onChange={(event) =>
                       setEditingRecord({
                         ...editingRecord,
                         invoiceSubmission: event.target.value as GrnInvoiceSubmissionStatus,
+                        ...(event.target.value === "Not Submitted"
+                          ? { paymentStatus: "Not Started" as const, expectedPaymentDate: "" }
+                          : {}),
                       })
                     }
                     className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
                     {GRN_INVOICE_SUBMISSION_STATUSES.map((status) => <option key={status}>{status}</option>)}
                   </select>
+                  {!canSubmitInvoice && (
+                    <p className="text-xs text-amber-700">Locked until GRN is marked GRN Updated.</p>
+                  )}
                 </Field>
                 <Field label="Invoice Number" htmlFor="tracker-invoice-number">
                   <Input
@@ -578,10 +709,14 @@ function GrnInvoiceTrackerPage() {
                     }
                   />
                 </Field>
-                <Field label="Payment Status" htmlFor="tracker-payment-status">
+                <Field
+                  label={`Payment Status${canUpdatePayment ? "" : " · Locked"}`}
+                  htmlFor="tracker-payment-status"
+                >
                   <select
                     id="tracker-payment-status"
                     value={editingRecord.paymentStatus}
+                    disabled={!canUpdatePayment}
                     onChange={(event) =>
                       setEditingRecord({
                         ...editingRecord,
@@ -592,12 +727,20 @@ function GrnInvoiceTrackerPage() {
                   >
                     {GRN_PAYMENT_STATUSES.map((status) => <option key={status}>{status}</option>)}
                   </select>
+                  {!canUpdatePayment && (
+                    <p className="text-xs text-amber-700">
+                      {!canSubmitInvoice
+                        ? "Locked until GRN is updated."
+                        : "Locked until the invoice is submitted."}
+                    </p>
+                  )}
                 </Field>
                 <Field label="Expected Payment Date" htmlFor="tracker-payment-date">
                   <Input
                     id="tracker-payment-date"
                     type="date"
                     value={editingRecord.expectedPaymentDate}
+                    disabled={!canUpdatePayment}
                     onChange={(event) =>
                       setEditingRecord({ ...editingRecord, expectedPaymentDate: event.target.value })
                     }

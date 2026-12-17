@@ -3,6 +3,7 @@ import type { GrnInvoiceRecord } from "@/types";
 import {
   buildGrnInvoiceWorkbook,
   currentGrnInvoiceStage,
+  enforceGrnInvoiceWorkflow,
   parseGrnInvoiceWorkbook,
 } from "./grn-invoice-tracker";
 
@@ -41,10 +42,40 @@ describe("GRN and invoice tracker", () => {
     expect(
       currentGrnInvoiceStage({
         ...sampleRecord,
-        invoiceSubmission: "Pending",
-        grnStatus: "Pending",
+        invoiceSubmission: "Not Submitted",
+        grnStatus: "Waiting for GRN",
       }),
     ).toBe("Awaiting GRN");
+    expect(
+      currentGrnInvoiceStage({
+        ...sampleRecord,
+        invoiceSubmission: "Not Submitted",
+      }),
+    ).toBe("Awaiting Invoice");
+  });
+
+  it("blocks invoice submission and payment until their preceding stages are complete", () => {
+    expect(
+      enforceGrnInvoiceWorkflow({
+        ...sampleRecord,
+        grnStatus: "Waiting for GRN",
+        invoiceSubmission: "Submitted",
+        paymentStatus: "Paid",
+        expectedPaymentDate: "2027-01-15",
+      }),
+    ).toMatchObject({
+      invoiceSubmission: "Not Submitted",
+      paymentStatus: "Not Started",
+      expectedPaymentDate: "",
+    });
+    expect(
+      enforceGrnInvoiceWorkflow({
+        ...sampleRecord,
+        invoiceSubmission: "Not Submitted",
+        paymentStatus: "Approved",
+        expectedPaymentDate: "2027-01-15",
+      }),
+    ).toMatchObject({ paymentStatus: "Not Started", expectedPaymentDate: "" });
   });
 
   it("exports a tracker workbook that can be imported without losing PO details", async () => {

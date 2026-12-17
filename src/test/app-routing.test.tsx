@@ -26,4 +26,10 @@ describe("App routing", () => {
 
     expect(router.matchRoutes("/statement-of-account").at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("matches the GRN and invoices tracker page", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes("/grn&invoicesupdated").at(-1)?.routeId).toBe("/grn&invoicesupdated");
+  });
 });

@@ -32,6 +32,85 @@ import { supabaseDailyTaskStore } from "@/services/dailyTasks";
 import { supabaseDailyTaskNotificationStore } from "@/services/dailyTaskNotifications";
 import { supabaseDailyTaskSheetStore } from "@/services/dailyTaskSheets";
 
+type StarterGrnInvoiceRow = Pick<
+  GrnInvoiceRecord,
+  "poNumber" | "poValue" | "invoiceNumber" | "invoiceDate"
+> &
+  Partial<Pick<GrnInvoiceRecord, "grnStatus" | "invoiceSubmission" | "paymentStatus">>;
+
+const starterGrnInvoiceRows: StarterGrnInvoiceRow[] = [
+  {
+    poNumber: "PO3143119379",
+    poValue: 36750,
+    invoiceNumber: "MASTS-INV-26-0014A",
+    invoiceDate: "2026-12-14",
+    grnStatus: "Waiting for GRN",
+    invoiceSubmission: "Not Submitted",
+    paymentStatus: "Not Started",
+  },
+  {
+    poNumber: "PO3113156663",
+    poValue: 10448,
+    invoiceNumber: "MASTS-INV-XII-26-0001",
+    invoiceDate: "2026-12-08",
+    paymentStatus: "Invoiced",
+  },
+  {
+    poNumber: "PO6311-002767",
+    poValue: 45093,
+    invoiceNumber: "372-2026",
+    invoiceDate: "2026-11-05",
+    paymentStatus: "Approved",
+  },
+  {
+    poNumber: "PO3147003692",
+    poValue: 12600,
+    invoiceNumber: "INV-MASTS-380-2026",
+    invoiceDate: "2026-11-16",
+    paymentStatus: "Paid",
+  },
+  {
+    poNumber: "PO6321-000575",
+    poValue: 7806,
+    invoiceNumber: "TAX INVOICE 370-2026",
+    invoiceDate: "2026-11-03",
+  },
+  {
+    poNumber: "PO6311-002869",
+    poValue: 52920,
+    invoiceNumber: "MASTS-373-2026",
+    invoiceDate: "2026-11-04",
+  },
+  {
+    poNumber: "PO6311-002768",
+    poValue: 14700,
+    invoiceNumber: "371-2026",
+    invoiceDate: "2026-11-02",
+  },
+  {
+    poNumber: "PO6311-001993",
+    poValue: 6300,
+    invoiceNumber: "MASTS/349-2026",
+    invoiceDate: "",
+  },
+];
+
+function seedGrnInvoiceTracker(): GrnInvoiceRecord[] {
+  const now = new Date().toISOString();
+  return starterGrnInvoiceRows.map((row, index) => ({
+    ...row,
+    id: `grn-tracker-starter-${index + 1}`,
+    deliveryStatus: "Delivered",
+    grnStatus: row.grnStatus ?? "GRN Updated",
+    grnNumber: "",
+    invoiceSubmission: row.invoiceSubmission ?? "Submitted",
+    paymentStatus: row.paymentStatus ?? "Submitted",
+    expectedPaymentDate: "",
+    createdAt: now,
+    updatedAt: now,
+  }));
+}
+
 export type {
   CollectionStore,
   DailyTaskNotificationStore,
@@ -95,7 +174,10 @@ export const storage: {
   dailyTaskSheets: supabaseDailyTaskSheetStore,
   profitLossRecords: supabaseProfitLossStore,
   dailyTasks: supabaseDailyTaskStore,
-  grnInvoiceTracker: createLocalCollection<GrnInvoiceRecord>("ds.grn-invoice-tracker"),
+  grnInvoiceTracker: createLocalCollection<GrnInvoiceRecord>(
+    "ds.grn-invoice-tracker",
+    seedGrnInvoiceTracker,
+  ),
 };
 
 /** Read-only source for the explicit, non-destructive import of pre-Supabase invoices. */

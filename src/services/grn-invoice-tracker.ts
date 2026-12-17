@@ -29,6 +29,25 @@ export function currentGrnInvoiceStage(record: GrnInvoiceRecord) {
   return "Completed";
 }
 
+export function enforceGrnInvoiceWorkflow(record: GrnInvoiceRecord): GrnInvoiceRecord {
+  if (record.grnStatus !== "GRN Updated") {
+    return {
+      ...record,
+      invoiceSubmission: "Not Submitted",
+      paymentStatus: "Not Started",
+      expectedPaymentDate: "",
+    };
+  }
+  if (record.invoiceSubmission !== "Submitted") {
+    return {
+      ...record,
+      paymentStatus: "Not Started",
+      expectedPaymentDate: "",
+    };
+  }
+  return record;
+}
+
 export async function buildGrnInvoiceWorkbook(records: GrnInvoiceRecord[]): Promise<Blob> {
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
@@ -162,7 +181,14 @@ function parseStatus<T extends string>(
   label: string,
 ): T {
   const normalized = text(value).toLowerCase().replace(/[^a-z]/g, "");
-  if (!normalized || normalized === "pending" || normalized === "notstarted") {
+  if (!normalized) return accepted[0]!;
+  if (normalized === "pending" || normalized === "notstarted") {
+    const pending = accepted.find((status) =>
+      ["pending", "notsubmitted", "waitingforgrn"].includes(
+        status.toLowerCase().replace(/[^a-z]/g, ""),
+      ),
+    );
+    if (pending) return pending;
     return accepted.find((status) => status === "Pending") ?? accepted[0]!;
   }
   const status = accepted.find((candidate) => candidate.toLowerCase().replace(/[^a-z]/g, "") === normalized);
@@ -204,7 +230,7 @@ export async function parseGrnInvoiceWorkbook(buffer: ArrayBuffer): Promise<GrnI
         findHeaderColumn(rowValues, names),
       ]),
     );
-    if (found.poNumber !== -1 && found.poValue !== -1) {
+    if (found["poNumber"] !== -1 && found["poValue"] !== -1) {
       headerRowNumber = rowNumber;
       columns = found;
       break;
@@ -217,9 +243,9 @@ export async function parseGrnInvoiceWorkbook(buffer: ArrayBuffer): Promise<GrnI
   const records: GrnInvoiceRecord[] = [];
   for (let rowNumber = headerRowNumber + 1; rowNumber <= sheet.rowCount; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
-    const poNumber = text(row.getCell(columns.poNumber!).value);
+    const poNumber = text(row.getCell(columns["poNumber"]!).value);
     if (!poNumber) continue;
-    const rawValue = cellValue(row.getCell(columns.poValue!).value);
+    const rawValue = cellValue(row.getCell(columns["poValue"]!).value);
     const rawAmount = text(rawValue);
     const poValue =
       typeof rawValue === "number" ? rawValue : Number(rawAmount.replace(/[^0-9.-]/g, ""));
@@ -243,14 +269,14 @@ export async function parseGrnInvoiceWorkbook(buffer: ArrayBuffer): Promise<GrnI
       ),
       grnStatus: parseStatus<GrnStatus>(
         getValue("grnStatus"),
-        ["Pending", "GRN Updated"],
+        ["Waiting for GRN", "GRN Updated"],
         rowNumber,
         "GRN Status",
       ),
       grnNumber: text(getValue("grnNumber")),
       invoiceSubmission: parseStatus<GrnInvoiceSubmissionStatus>(
         getValue("invoiceSubmission"),
-        ["Pending", "Submitted"],
+        ["Not Submitted", "Submitted"],
         rowNumber,
         "Invoice Submission",
       ),
@@ -258,7 +284,7 @@ export async function parseGrnInvoiceWorkbook(buffer: ArrayBuffer): Promise<GrnI
       invoiceDate: parseDate(getValue("invoiceDate"), rowNumber, "Invoice Date"),
       paymentStatus: parseStatus<GrnPaymentStatus>(
         getValue("paymentStatus"),
-        ["Pending", "Submitted", "Paid"],
+        ["Not Started", "Submitted", "Invoiced", "Approved", "Paid"],
         rowNumber,
         "Payment Status",
       ),

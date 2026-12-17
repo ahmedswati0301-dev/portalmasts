@@ -3,7 +3,6 @@ import { useRef, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
-  CheckSquare2,
   CheckCircle2,
   ChevronDown,
   Circle,
@@ -19,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PageTitle } from "@/components/common/ui";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -271,30 +271,15 @@ function DailyTasksPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-5">
-          <div
-            className={`grid size-[88px] shrink-0 place-items-center rounded-[20px] text-white shadow-[0_14px_28px_-16px_rgba(37,99,235,0.8)] ${
-              view === "sheet"
-                ? "bg-gradient-to-br from-emerald-500 to-green-700"
-                : "bg-gradient-to-br from-sky-500 to-blue-700"
-            }`}
-          >
-            {view === "sheet" ? (
-              <FileSpreadsheet className="size-11" strokeWidth={2.2} />
-            ) : (
-              <CheckSquare2 className="size-11" strokeWidth={2.5} />
-            )}
-          </div>
-          <div className="pt-1">
-            <h1 className="text-[46px] font-bold leading-[1.05] tracking-tight text-navy">
-              {view === "sheet" ? "Team Spreadsheet" : "Daily Tasks"}
-            </h1>
-            <p className="mt-3 text-base font-medium text-navy/80">
-              {view === "sheet"
-                ? "A simple shared sheet for the team's daily work."
-                : "Stay on track with your daily tasks and keep your workflow organized."}
-            </p>
-          </div>
+        <div className="min-w-0 space-y-1">
+          <PageTitle icon={view === "sheet" ? FileSpreadsheet : ListTodo}>
+            {view === "sheet" ? "Team Spreadsheet" : "Daily Tasks"}
+          </PageTitle>
+          <p className="text-sm text-muted-foreground">
+            {view === "sheet"
+              ? "A simple shared sheet for the team's daily work."
+              : "Stay on track with your daily tasks and keep your workflow organized."}
+          </p>
         </div>
         {view !== "sheet" && (
           <div className="flex flex-col items-end gap-3">
