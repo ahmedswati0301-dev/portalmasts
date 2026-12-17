@@ -22,6 +22,7 @@ import type {
   DocType,
   DocumentDraft,
   DocumentRecord,
+  GrnInvoiceRecord,
   ProfileSettings,
   ProfitLossPaymentStatus,
   ProfitLossRecord,
@@ -49,6 +50,7 @@ const keys = {
   profitLossInvoiceSources: ["profit-loss-invoice-sources"] as const,
   dailyTasks: ["daily-tasks"] as const,
   dailyTaskSheets: ["daily-task-sheets"] as const,
+  grnInvoiceTracker: ["grn-invoice-tracker"] as const,
 };
 
 export const DAILY_TASKS_QUERY_KEY = keys.dailyTasks;
@@ -101,6 +103,39 @@ export const useDailyTasks = () =>
     refetchOnWindowFocus: true,
     staleTime: 5 * 60_000,
   });
+
+export const useGrnInvoiceTracker = () =>
+  useQuery({
+    queryKey: keys.grnInvoiceTracker,
+    queryFn: () => storage.grnInvoiceTracker.list(),
+  });
+
+export const useSaveGrnInvoiceRecord = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (record: GrnInvoiceRecord) => storage.grnInvoiceTracker.upsert(record),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.grnInvoiceTracker }),
+  });
+};
+
+export const useImportGrnInvoiceRecords = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (records: GrnInvoiceRecord[]) => {
+      for (const record of records) await storage.grnInvoiceTracker.upsert(record);
+      return records.length;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.grnInvoiceTracker }),
+  });
+};
+
+export const useDeleteGrnInvoiceRecord = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => storage.grnInvoiceTracker.remove(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.grnInvoiceTracker }),
+  });
+};
 
 export const useDailyTaskSheets = (companyId: string | undefined) =>
   useQuery({

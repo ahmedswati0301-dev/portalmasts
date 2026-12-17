@@ -9,6 +9,7 @@ import type {
   DocType,
   DocumentRecord,
   DocumentVersion,
+  GrnInvoiceRecord,
   ProfitLossRecord,
   ProfileSettings,
   SupplierRecord,
@@ -20,6 +21,7 @@ import type {
   CollectionStore,
   DailyTaskNotificationStore,
   DailyTaskSheetStore,
+  GrnInvoiceTrackerStore,
   DailyTaskStore,
   ProfitLossStore,
   SingletonStore,
@@ -59,6 +61,7 @@ export const storage: {
   dailyTaskSheets: DailyTaskSheetStore;
   profitLossRecords: ProfitLossStore;
   dailyTasks: DailyTaskStore;
+  grnInvoiceTracker: GrnInvoiceTrackerStore;
 } = {
   documents: {
     quotation: createLocalCollection<DocumentRecord>("ds.documents.quotation"),
@@ -92,6 +95,7 @@ export const storage: {
   dailyTaskSheets: supabaseDailyTaskSheetStore,
   profitLossRecords: supabaseProfitLossStore,
   dailyTasks: supabaseDailyTaskStore,
+  grnInvoiceTracker: createLocalCollection<GrnInvoiceRecord>("ds.grn-invoice-tracker"),
 };
 
 /** Read-only source for the explicit, non-destructive import of pre-Supabase invoices. */

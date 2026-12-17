@@ -3,6 +3,7 @@ import type {
   DailyTaskDraft,
   DailyTaskSheet,
   DailyTaskNotification,
+  GrnInvoiceRecord,
   ProfitLossInvoiceSource,
   ProfitLossPaymentStatus,
   ProfitLossRecord,
@@ -55,3 +56,5 @@ export interface DailyTaskSheetStore {
   save(sheet: DailyTaskSheet, expectedUpdatedAt: string): Promise<DailyTaskSheet>;
   remove(id: string): Promise<void>;
 }
+
+export type GrnInvoiceTrackerStore = CollectionStore<GrnInvoiceRecord>;

@@ -1,6 +1,7 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
   ChartNoAxesCombined,
+  ClipboardList,
   Command,
   FileText,
   HardDrive,
@@ -53,6 +54,7 @@ type NavPath =
   | "/"
   | "/profit-loss"
   | "/daily-tasks"
+  | "/grn&invoicesupdated"
   | "/quotation"
   | "/delivery-note"
   | "/tax-invoice"
@@ -75,6 +77,7 @@ const NAV: Array<{
       { title: "Profit & Loss", to: "/profit-loss", icon: ChartNoAxesCombined },
       { title: "Daily Tasks", to: "/daily-tasks", icon: ListTodo },
       { title: "Financial Reports", to: "/financial-reports", icon: ChartNoAxesCombined },
+      { title: "GRN & Invoices", to: "/grn&invoicesupdated", icon: ClipboardList },
       { title: "Export Center", to: "/exports", icon: HardDrive },
     ],
   },
@@ -101,7 +104,8 @@ const NAV: Array<{
   },
 ];
 
-const TAGLINE = "Quotations · Delivery Notes · Tax Invoices · Statements of Account";
+const TAGLINE =
+  "Quotations · Delivery Notes · Tax Invoices · GRN & Invoices · Statements of Account";
 
 function AppSidebar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });

@@ -263,6 +263,34 @@ export interface ProfitLossRecord {
   newlyAddedAt: string | null;
 }
 
+export const GRN_DELIVERY_STATUSES = ["Pending", "Delivered"] as const;
+export type GrnDeliveryStatus = (typeof GRN_DELIVERY_STATUSES)[number];
+
+export const GRN_STATUSES = ["Pending", "GRN Updated"] as const;
+export type GrnStatus = (typeof GRN_STATUSES)[number];
+
+export const GRN_INVOICE_SUBMISSION_STATUSES = ["Pending", "Submitted"] as const;
+export type GrnInvoiceSubmissionStatus = (typeof GRN_INVOICE_SUBMISSION_STATUSES)[number];
+
+export const GRN_PAYMENT_STATUSES = ["Pending", "Submitted", "Paid"] as const;
+export type GrnPaymentStatus = (typeof GRN_PAYMENT_STATUSES)[number];
+
+export interface GrnInvoiceRecord {
+  id: string;
+  poNumber: string;
+  poValue: number;
+  deliveryStatus: GrnDeliveryStatus;
+  grnStatus: GrnStatus;
+  grnNumber: string;
+  invoiceSubmission: GrnInvoiceSubmissionStatus;
+  invoiceNumber: string;
+  invoiceDate: string;
+  paymentStatus: GrnPaymentStatus;
+  expectedPaymentDate: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const PROFIT_LOSS_PAYMENT_STATUSES = ["paid", "unpaid", "processing"] as const;
 export type ProfitLossPaymentStatus = (typeof PROFIT_LOSS_PAYMENT_STATUSES)[number];
 

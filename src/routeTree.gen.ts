@@ -14,6 +14,7 @@ import { Route as DailyTasksRouteImport } from './routes/daily-tasks'
 import { Route as DeliveryNoteRouteImport } from './routes/delivery-note'
 import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as FinancialReportsRouteImport } from './routes/financial-reports'
+import { Route as GrnChar38invoicesupdatedRouteImport } from './routes/grn&invoicesupdated'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -49,6 +50,12 @@ const FinancialReportsRoute = FinancialReportsRouteImport.update({
   path: '/financial-reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GrnChar38invoicesupdatedRoute =
+  GrnChar38invoicesupdatedRouteImport.update({
+    id: '/grn&invoicesupdated',
+    path: '/grn&invoicesupdated',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const HistoryRoute = HistoryRouteImport.update({
   id: '/history',
   path: '/history',
@@ -101,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/delivery-note': typeof DeliveryNoteRoute
   '/exports': typeof ExportsRoute
   '/financial-reports': typeof FinancialReportsRoute
+  '/grn&invoicesupdated': typeof GrnChar38invoicesupdatedRoute
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
@@ -117,6 +125,7 @@ export interface FileRoutesByTo {
   '/delivery-note': typeof DeliveryNoteRoute
   '/exports': typeof ExportsRoute
   '/financial-reports': typeof FinancialReportsRoute
+  '/grn&invoicesupdated': typeof GrnChar38invoicesupdatedRoute
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
@@ -134,6 +143,7 @@ export interface FileRoutesById {
   '/delivery-note': typeof DeliveryNoteRoute
   '/exports': typeof ExportsRoute
   '/financial-reports': typeof FinancialReportsRoute
+  '/grn&invoicesupdated': typeof GrnChar38invoicesupdatedRoute
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
@@ -152,6 +162,7 @@ export interface FileRouteTypes {
     | '/delivery-note'
     | '/exports'
     | '/financial-reports'
+    | '/grn&invoicesupdated'
     | '/history'
     | '/login'
     | '/profile'
@@ -168,6 +179,7 @@ export interface FileRouteTypes {
     | '/delivery-note'
     | '/exports'
     | '/financial-reports'
+    | '/grn&invoicesupdated'
     | '/history'
     | '/login'
     | '/profile'
@@ -184,6 +196,7 @@ export interface FileRouteTypes {
     | '/delivery-note'
     | '/exports'
     | '/financial-reports'
+    | '/grn&invoicesupdated'
     | '/history'
     | '/login'
     | '/profile'
@@ -201,6 +214,7 @@ export interface RootRouteChildren {
   DeliveryNoteRoute: typeof DeliveryNoteRoute
   ExportsRoute: typeof ExportsRoute
   FinancialReportsRoute: typeof FinancialReportsRoute
+  GrnChar38invoicesupdatedRoute: typeof GrnChar38invoicesupdatedRoute
   HistoryRoute: typeof HistoryRoute
   LoginRoute: typeof LoginRoute
   ProfileRoute: typeof ProfileRoute
@@ -247,6 +261,13 @@ declare module '@tanstack/react-router' {
       path: '/financial-reports'
       fullPath: '/financial-reports'
       preLoaderRoute: typeof FinancialReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/grn&invoicesupdated': {
+      id: '/grn&invoicesupdated'
+      path: '/grn&invoicesupdated'
+      fullPath: '/grn&invoicesupdated'
+      preLoaderRoute: typeof GrnChar38invoicesupdatedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/history': {
@@ -321,6 +342,7 @@ const rootRouteChildren: RootRouteChildren = {
   DeliveryNoteRoute: DeliveryNoteRoute,
   ExportsRoute: ExportsRoute,
   FinancialReportsRoute: FinancialReportsRoute,
+  GrnChar38invoicesupdatedRoute: GrnChar38invoicesupdatedRoute,
   HistoryRoute: HistoryRoute,
   LoginRoute: LoginRoute,
   ProfileRoute: ProfileRoute,
