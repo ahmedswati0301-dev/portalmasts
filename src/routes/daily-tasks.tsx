@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
+  CheckSquare2,
   ChevronDown,
   Circle,
   Clock3,

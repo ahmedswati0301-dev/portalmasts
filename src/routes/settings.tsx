@@ -137,7 +137,7 @@ function SettingsPage() {
 
       <SectionCard
         title="Company"
-        className="overflow-hidden rounded-xl border-amber-400/90 border-t-4 border-t-amber-600 bg-gradient-to-br from-amber-300/85 via-amber-100/80 to-card shadow-md shadow-amber-950/10 dark:border-amber-400/50 dark:border-t-amber-400 dark:from-amber-500/[0.24]"
+        className="overflow-hidden rounded-xl border-border/80 bg-card shadow-sm"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           {text("name", "Company name (English)")}
@@ -156,7 +156,7 @@ function SettingsPage() {
 
       <SectionCard
         title="Logo, signature and stamp"
-        className="overflow-hidden rounded-xl border-sky-400/90 border-t-4 border-t-sky-600 bg-gradient-to-br from-sky-300/85 via-sky-100/80 to-card shadow-md shadow-sky-950/10 dark:border-sky-400/50 dark:border-t-sky-400 dark:from-sky-500/[0.24]"
+        className="overflow-hidden rounded-xl border-border/80 bg-card shadow-sm"
       >
         <div className="grid gap-5 sm:grid-cols-3">
           <ImageField label="Company logo" value={form.logo} onChange={(logo) => set({ logo })} />
@@ -170,7 +170,7 @@ function SettingsPage() {
 
       <SectionCard
         title="Defaults and numbering"
-        className="overflow-hidden rounded-xl border-violet-400/90 border-t-4 border-t-violet-600 bg-gradient-to-br from-violet-300/85 via-violet-100/80 to-card shadow-md shadow-violet-950/10 dark:border-violet-400/50 dark:border-t-violet-400 dark:from-violet-500/[0.24]"
+        className="overflow-hidden rounded-xl border-border/80 bg-card shadow-sm"
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Default VAT %" htmlFor="set-vat">
@@ -196,7 +196,7 @@ function SettingsPage() {
 
       <SectionCard
         title="Bank details (printed on tax invoices)"
-        className="overflow-hidden rounded-xl border-emerald-400/90 border-t-4 border-t-emerald-600 bg-gradient-to-br from-emerald-300/85 via-emerald-100/80 to-card shadow-md shadow-emerald-950/10 dark:border-emerald-400/50 dark:border-t-emerald-400 dark:from-emerald-500/[0.24]"
+        className="overflow-hidden rounded-xl border-border/80 bg-card shadow-sm"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           {bank("bankName", "Bank name")}
