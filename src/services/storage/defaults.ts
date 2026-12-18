@@ -1,6 +1,7 @@
 import type { CompanySettings } from "@/types";
 
 export const DEFAULT_SETTINGS: CompanySettings = {
+  documentTemplate: "default",
   name: "Muhammad Arif Shafi Technical Services L.L.C.",
   nameArabic: "محمد عارف شافي للخدمات الفنية ذ.م.م",
   logo: "/brand/logo.png",

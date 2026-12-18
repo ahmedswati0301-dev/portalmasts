@@ -39,6 +39,7 @@ import {
   useRemoveDocumentDraft,
   useSaveDocument,
   useSaveDocumentDraft,
+  useSaveSettings,
   useSettings,
 } from "@/hooks/use-data";
 import { createBlankDocument } from "@/services/documents";
@@ -56,7 +57,7 @@ import { EmailDialog } from "./EmailDialog";
 import { ExistingDataDialog } from "./ExistingDataDialog";
 import { ExtractionDialog } from "./ExtractionDialog";
 import { LivePreview } from "./LivePreview";
-import { pdfFooterLabel } from "./templates";
+import { pdfFooterLabel, type DocumentTemplateStyle } from "./templates";
 
 const ICONS = { quotation: FileText, delivery_note: Truck, tax_invoice: Receipt } as const;
 
@@ -65,6 +66,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const documents = useDocuments(type);
   const drafts = useDocumentDrafts();
   const saveMutation = useSaveDocument();
+  const saveSettings = useSaveSettings();
   const { mutate: saveDraftMutation } = useSaveDocumentDraft();
   const removeDraft = useRemoveDocumentDraft();
   const navigate = useNavigate();
@@ -78,6 +80,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const [dirty, setDirty] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [fitOnePage, setFitOnePage] = useState(false);
+  const [template, setTemplate] = useState<DocumentTemplateStyle>("default");
   const [scanOpen, setScanOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [existingOpen, setExistingOpen] = useState(false);
@@ -181,6 +184,10 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     drafts.data,
   ]);
 
+  useEffect(() => {
+    if (settings.data) setTemplate(settings.data.documentTemplate ?? "default");
+  }, [settings.data]);
+
   const persistDraft = useCallback(
     (current: DocumentRecord) => {
       setAutosaveStatus("saving");
@@ -247,6 +254,16 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     );
   }
   const company = settings.data;
+
+  const changeTemplate = (nextTemplate: DocumentTemplateStyle) => {
+    setTemplate(nextTemplate);
+    saveSettings.mutate(
+      { ...company, documentTemplate: nextTemplate },
+      {
+        onError: (error) => toast.error(`Could not save the document template: ${error.message}`),
+      },
+    );
+  };
 
   const change = (patch: Partial<DocumentRecord>) => {
     let updatedPatch = patch;
@@ -547,6 +564,8 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
           fitOnePage={fitOnePage}
           onChange={change}
           onFitOnePageChange={setFitOnePage}
+          template={template}
+          onTemplateChange={changeTemplate}
           onManualSerialChange={() => setManualSerial(true)}
         />
       </div>
@@ -554,6 +573,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
       <LivePreview
         doc={doc}
         settings={company}
+        template={template}
         pageRef={pageRef}
         fitOnePage={fitOnePage}
         busy={pdfBusy}

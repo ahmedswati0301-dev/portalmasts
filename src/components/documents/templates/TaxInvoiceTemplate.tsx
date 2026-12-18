@@ -28,7 +28,7 @@ export function TaxInvoiceTemplate({ doc, settings }: TemplateProps) {
             ["Currency", doc.currency],
           ]}
         />
-        <div className="doc-parties cols-2" data-pdf-block>
+        <div className="doc-parties cols-2 doc-parties--invoice" data-pdf-block>
           <SupplierBox title="Supplier (Seller) Details :" settings={settings} />
           <CustomerBox title="Client (Bill To) Details :" doc={doc} />
         </div>

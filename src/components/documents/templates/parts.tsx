@@ -1,11 +1,26 @@
+import {
+  CalendarDays,
+  Coins,
+  FileText,
+  Globe,
+  Hash,
+  Mail,
+  MapPin,
+  Phone,
+  Receipt,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { amountInWords, documentTotals, formatNumber, formatShortDate, lineAmount } from "@/services/calc";
-import type { CompanySettings, DocumentRecord } from "@/types";
+import type { CompanySettings, DocumentRecord, DocumentTemplateStyle } from "@/types";
+
+export type { DocumentTemplateStyle } from "@/types";
 
 export interface TemplateProps {
   doc: DocumentRecord;
   settings: CompanySettings;
   fitOnePage?: boolean;
+  template?: DocumentTemplateStyle;
 }
 
 export const noteLines = (notes: string) =>
@@ -41,28 +56,66 @@ export function DocHeader({ settings, title, meta }: { settings: CompanySettings
           </div>
         )}
         <ul className="doc-contact">
-          {settings.address && <li>P.O. Box : {settings.address}</li>}
-          {settings.email && <li>Email : {settings.email}</li>}
-          {settings.phone && <li>Tel : {settings.phone}</li>}
-          {settings.trn && <li>TRN : {settings.trn}</li>}
-          {settings.supplierNo && <li>Supplier No. : {settings.supplierNo}</li>}
+          {settings.address && (
+            <li className="doc-contact-address">
+              <MapPin className="doc-contact-icon" aria-hidden="true" />
+              <span>P.O. Box : {settings.address}</span>
+            </li>
+          )}
+          {settings.email && (
+            <li className="doc-contact-email">
+              <Mail className="doc-contact-icon" aria-hidden="true" />
+              <span>Email : {settings.email}</span>
+            </li>
+          )}
+          {settings.phone && (
+            <li className="doc-contact-phone">
+              <Phone className="doc-contact-icon" aria-hidden="true" />
+              <span>Tel : {settings.phone}</span>
+            </li>
+          )}
+          {settings.trn && (
+            <li className="doc-contact-trn">
+              <FileText className="doc-contact-icon" aria-hidden="true" />
+              <span>TRN : {settings.trn}</span>
+            </li>
+          )}
+          {settings.supplierNo && (
+            <li className="doc-contact-supplier">
+              <Hash className="doc-contact-icon" aria-hidden="true" />
+              <span>Supplier No. : {settings.supplierNo}</span>
+            </li>
+          )}
         </ul>
       </div>
       <div className="doc-head-right">
-        <div className="doc-banner">
+        <div className={`doc-banner doc-banner--${title.toLowerCase().replace(/\s+/g, "-")}`}>
           <span className="stripe" />
           <span className="bg" />
           <span className="title">{title}</span>
         </div>
         <table className="doc-meta">
           <tbody>
-            {meta.map(([label, value]) => (
-              <tr key={label}>
-                <td className="k">{label}</td>
-                <td className="c">:</td>
-                <td>{value}</td>
-              </tr>
-            ))}
+            {meta.map(([label, value]) => {
+              const normalized = label.toLowerCase();
+              const Icon = normalized.includes("date")
+                ? CalendarDays
+                : normalized.includes("currency")
+                  ? Coins
+                  : normalized.includes("reference") || normalized.includes("validity")
+                    ? FileText
+                    : Receipt;
+              return (
+                <tr key={label}>
+                  <td className="k">
+                    <Icon className="doc-meta-icon" aria-hidden="true" />
+                    <span>{label}</span>
+                  </td>
+                  <td className="c">:</td>
+                  <td>{value}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -207,6 +260,11 @@ export function CompanySignature({ settings, date, showName }: { settings: Compa
 }
 
 export function DocFooter({ settings, label }: { settings: CompanySettings; label: string }) {
+  const details: Array<{ icon: LucideIcon; label: string; value: string }> = [];
+  if (settings.website) details.push({ icon: Globe, label: "Website", value: settings.website });
+  if (settings.email) details.push({ icon: Mail, label: "Email", value: settings.email });
+  if (settings.phone) details.push({ icon: Phone, label: "Phone", value: settings.phone });
+  if (settings.address) details.push({ icon: MapPin, label: "Address", value: settings.address });
   return (
     <>
       <div className="doc-pageline">
@@ -216,6 +274,14 @@ export function DocFooter({ settings, label }: { settings: CompanySettings; labe
       <div className="doc-footer">
         <span className="thanks">Thanks for Your Business</span>
         <span className="wedge" />
+        <div className="doc-footer-details">
+          {details.map(({ icon: Icon, label: detailLabel, value }) => (
+            <span className="doc-footer-detail" key={detailLabel}>
+              <Icon aria-hidden="true" />
+              <span>{value}</span>
+            </span>
+          ))}
+        </div>
         <span className="web">{settings.website ? `Web: ${settings.website}` : ""}</span>
       </div>
     </>

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { documentTotals, formatMoney, formatNumber, lineAmount } from "@/services/calc";
+import type { DocumentTemplateStyle } from "./templates/parts";
 import {
   documentNumberPrefix,
   documentSerial,
@@ -55,8 +56,10 @@ interface Props {
   isSaved: boolean;
   saveUnavailable?: boolean;
   fitOnePage: boolean;
+  template: DocumentTemplateStyle;
   onChange: (patch: Partial<DocumentRecord>) => void;
   onFitOnePageChange: (fit: boolean) => void;
+  onTemplateChange: (template: DocumentTemplateStyle) => void;
   onManualSerialChange?: () => void;
 }
 
@@ -65,8 +68,10 @@ export function DocumentForm({
   isSaved,
   saveUnavailable = false,
   fitOnePage,
+  template,
   onChange,
   onFitOnePageChange,
+  onTemplateChange,
   onManualSerialChange,
 }: Props) {
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -318,6 +323,25 @@ export function DocumentForm({
       </SectionCard>
 
       <SectionCard title="Page settings">
+        <Field label="Document template" htmlFor="doc-template">
+          <Select
+            value={template}
+            onValueChange={(value) => {
+              if (value === "default" || value === "premium" || value === "premium-corporate") {
+                onTemplateChange(value);
+              }
+            }}
+          >
+            <SelectTrigger id="doc-template">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="default">Template 1 (Default)</SelectItem>
+              <SelectItem value="premium">Template 2 (Premium Corporate)</SelectItem>
+              <SelectItem value="premium-corporate">Template 3 (Premium Corporate)</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
         <Field
           label="Page layout"
           htmlFor="doc-page-layout"

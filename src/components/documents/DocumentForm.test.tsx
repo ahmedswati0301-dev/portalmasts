@@ -33,6 +33,7 @@ const settings: CompanySettings = {
 describe("DocumentForm page settings", () => {
   it("offers a one-page layout while keeping automatic pagination as the default", () => {
     const onFitOnePageChange = vi.fn();
+    const onTemplateChange = vi.fn();
     const doc = createBlankDocument("tax_invoice", settings, []);
 
     render(
@@ -40,10 +41,21 @@ describe("DocumentForm page settings", () => {
         doc={doc}
         isSaved={false}
         fitOnePage={false}
+        template="default"
         onChange={vi.fn()}
         onFitOnePageChange={onFitOnePageChange}
+        onTemplateChange={onTemplateChange}
       />,
     );
+
+    expect(screen.getByRole("combobox", { name: "Document template" })).toHaveTextContent(
+      "Template 1 (Default)",
+    );
+    fireEvent.click(screen.getByRole("combobox", { name: "Document template" }));
+    expect(screen.getByRole("option", { name: "Template 2 (Premium Corporate)" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "Template 3 (Premium Corporate)" })).toBeVisible();
+    fireEvent.click(screen.getByRole("option", { name: "Template 2 (Premium Corporate)" }));
+    expect(onTemplateChange).toHaveBeenCalledWith("premium");
 
     expect(screen.getByRole("combobox", { name: "Page layout" })).toHaveTextContent(
       "Automatic (current behavior)",

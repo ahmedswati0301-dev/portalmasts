@@ -3,11 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { Button } from "@/components/ui/button";
 import { fitDocumentToOnePage, PAGE_WIDTH } from "@/services/pdf/generate";
 import type { CompanySettings, DocumentRecord } from "@/types";
-import { DocumentTemplate } from "./templates";
+import { DocumentTemplate, type DocumentTemplateStyle } from "./templates";
 
 interface Props {
   doc: DocumentRecord;
   settings: CompanySettings;
+  template: DocumentTemplateStyle;
   pageRef: RefObject<HTMLDivElement | null>;
   fitOnePage: boolean;
   busy: boolean;
@@ -19,6 +20,7 @@ interface Props {
 export function LivePreview({
   doc,
   settings,
+  template,
   pageRef,
   fitOnePage,
   busy,
@@ -81,7 +83,13 @@ export function LivePreview({
           <div
             style={{ width: PAGE_WIDTH, transform: `scale(${scale})`, transformOrigin: "top left" }}
           >
-            <DocumentTemplate ref={pageRef} doc={doc} settings={settings} fitOnePage={fitOnePage} />
+            <DocumentTemplate
+              ref={pageRef}
+              doc={doc}
+              settings={settings}
+              fitOnePage={fitOnePage}
+              template={template}
+            />
           </div>
         </div>
       </div>

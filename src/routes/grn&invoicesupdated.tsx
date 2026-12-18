@@ -992,12 +992,12 @@ function GrnInvoiceTrackerPage() {
                   </th>
                   <th className="bg-[#24558A] px-3 py-3 text-left font-semibold">Current Stage</th>
                   <th className="bg-[#08775E] px-3 py-3 text-left font-semibold">Delivery</th>
+                  <th className="bg-[#5141A5] px-3 py-3 text-left font-semibold">Invoice No</th>
                   <th className="bg-[#94360F] px-3 py-3 text-left font-semibold">GRN Status</th>
                   <th className="bg-[#94360F] px-3 py-3 text-left font-semibold">GRN Number</th>
                   <th className="bg-[#5141A5] px-3 py-3 text-left font-semibold">
                     Invoice Submission
                   </th>
-                  <th className="bg-[#5141A5] px-3 py-3 text-left font-semibold">Invoice Number</th>
                   <th className="bg-[#5141A5] px-3 py-3 text-left font-semibold">Invoice Date</th>
                   <th className="bg-[#0A713F] px-3 py-3 text-left font-semibold">Payment</th>
                   <th className="bg-[#0A713F] px-3 py-3 text-left font-semibold">
@@ -1022,6 +1022,7 @@ function GrnInvoiceTrackerPage() {
                     <td className="px-3 py-3">
                       <StatusBadge>{record.deliveryStatus}</StatusBadge>
                     </td>
+                    <td className="px-3 py-3">{record.invoiceNumber || "—"}</td>
                     <td className="px-3 py-3">
                       <StatusBadge>{record.grnStatus}</StatusBadge>
                     </td>
@@ -1029,7 +1030,6 @@ function GrnInvoiceTrackerPage() {
                     <td className="px-3 py-3">
                       <StatusBadge>{record.invoiceSubmission}</StatusBadge>
                     </td>
-                    <td className="px-3 py-3">{record.invoiceNumber || "—"}</td>
                     <td className="px-3 py-3">{displayDate(record.invoiceDate)}</td>
                     <td className="px-3 py-3">
                       <StatusBadge>{record.paymentStatus}</StatusBadge>
@@ -1154,6 +1154,15 @@ function GrnInvoiceTrackerPage() {
                     ))}
                   </select>
                 </Field>
+                <Field label="Invoice No (Optional)" htmlFor="tracker-invoice-number">
+                  <Input
+                    id="tracker-invoice-number"
+                    value={editingRecord.invoiceNumber}
+                    onChange={(event) =>
+                      setEditingRecord({ ...editingRecord, invoiceNumber: event.target.value })
+                    }
+                  />
+                </Field>
                 <Field label="GRN Status" htmlFor="tracker-grn-status">
                   <select
                     id="tracker-grn-status"
@@ -1219,15 +1228,6 @@ function GrnInvoiceTrackerPage() {
                       Locked until GRN is marked GRN Updated.
                     </p>
                   )}
-                </Field>
-                <Field label="Invoice Number" htmlFor="tracker-invoice-number">
-                  <Input
-                    id="tracker-invoice-number"
-                    value={editingRecord.invoiceNumber}
-                    onChange={(event) =>
-                      setEditingRecord({ ...editingRecord, invoiceNumber: event.target.value })
-                    }
-                  />
                 </Field>
                 <Field label="Invoice Date" htmlFor="tracker-invoice-date">
                   <Input

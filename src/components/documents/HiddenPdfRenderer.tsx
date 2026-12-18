@@ -19,7 +19,12 @@ export function HiddenPdfRenderer({ doc, settings, onDone }: { doc: DocumentReco
   }, [doc, onDone]);
   return (
     <div aria-hidden className="pointer-events-none fixed top-0 -left-[10000px]">
-      <DocumentTemplate ref={ref} doc={doc} settings={settings} />
+      <DocumentTemplate
+        ref={ref}
+        doc={doc}
+        settings={settings}
+        template={settings.documentTemplate ?? "default"}
+      />
     </div>
   );
 }

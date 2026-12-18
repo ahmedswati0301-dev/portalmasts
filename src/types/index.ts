@@ -1,5 +1,6 @@
 export type DocType = "quotation" | "delivery_note" | "tax_invoice";
 export type InvoiceStatus = "draft" | "finalized" | "cancelled";
+export type DocumentTemplateStyle = "default" | "premium" | "premium-corporate";
 
 export interface LineItem {
   id: string;
@@ -100,6 +101,7 @@ export interface SavedPurchaseOrder {
 }
 
 export interface CompanySettings {
+  documentTemplate?: DocumentTemplateStyle;
   name: string;
   nameArabic: string;
   /** Data URL (or bundled path) of the logo, or "" */

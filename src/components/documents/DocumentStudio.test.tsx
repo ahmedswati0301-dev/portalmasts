@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     refetch: vi.fn(async () => ({ data: [] })),
   },
   saveDocument: vi.fn(),
+  saveSettings: vi.fn(),
   drafts: {
     data: [],
     refetch: vi.fn(async () => ({ data: [] })),
@@ -25,6 +26,7 @@ vi.mock("@/hooks/use-data", () => ({
   useRemoveDocumentDraft: () => ({ mutate: vi.fn() }),
   useSaveDocument: () => ({ mutate: mocks.saveDocument, isPending: false }),
   useSaveDocumentDraft: () => ({ mutate: vi.fn() }),
+  useSaveSettings: () => ({ mutate: mocks.saveSettings }),
   useSettings: () => ({
     data: {
       prefixes: { quotation: "QT-", delivery_note: "DN-", tax_invoice: "INV-" },
@@ -38,12 +40,20 @@ vi.mock("./DocumentForm", () => ({
     doc,
     onChange,
     saveUnavailable,
+    template,
+    onTemplateChange,
   }: {
     doc: DocumentRecord;
     onChange: (patch: Partial<DocumentRecord>) => void;
     saveUnavailable: boolean;
+    template: "default" | "premium" | "premium-corporate";
+    onTemplateChange: (template: "default" | "premium" | "premium-corporate") => void;
   }) => (
     <div data-testid="document-form" data-save-unavailable={saveUnavailable}>
+      <button type="button" onClick={() => onTemplateChange("premium-corporate")}>
+        Use premium corporate template
+      </button>
+      <span>{template}</span>
       <input
         aria-label="Customer name"
         value={doc.customer.name}
@@ -76,6 +86,7 @@ afterEach(() => {
   mocks.documents.data = undefined;
   mocks.documents.isError = true;
   mocks.saveDocument.mockReset();
+  mocks.saveSettings.mockReset();
 });
 
 describe("DocumentStudio", () => {
@@ -115,6 +126,17 @@ describe("DocumentStudio", () => {
         isExisting: false,
       }),
       expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
+  });
+
+  it("persists the selected document template in company settings", async () => {
+    render(<DocumentStudio type="tax_invoice" id={undefined} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Use premium corporate template" }));
+
+    expect(mocks.saveSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ documentTemplate: "premium-corporate" }),
+      expect.objectContaining({ onError: expect.any(Function) }),
     );
   });
 });
