@@ -133,8 +133,7 @@ const emptyRecord = (): GrnInvoiceRecord => {
 };
 
 const amountFormatter = new Intl.NumberFormat("en-AE", {
-  style: "currency",
-  currency: "AED",
+  minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 
