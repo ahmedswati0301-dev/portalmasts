@@ -109,7 +109,7 @@ describe("GRN and invoice tracker", () => {
     const ExcelJS = (await import("exceljs")).default;
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet("Tracker");
-    sheet.addRow(["PO Number", "PO Value (PKR)"]);
+    sheet.addRow(["PO Number", "PO Value (AED)"]);
     sheet.addRow(["PO-INVALID", -10]);
     const file = await workbook.xlsx.writeBuffer();
 

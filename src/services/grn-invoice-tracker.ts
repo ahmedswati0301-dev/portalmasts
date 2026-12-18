@@ -9,7 +9,7 @@ import type {
 const headers = [
   "S No",
   "PO Number",
-  "PO Value (PKR)",
+  "PO Value (AED)",
   "Current Stage (Auto)",
   "Delivery Status",
   "GRN Status",
@@ -141,7 +141,7 @@ export async function buildGrnInvoiceWorkbook(records: GrnInvoiceRecord[]): Prom
       record.paymentStatus,
       expectedPaymentDate ? new Date(`${expectedPaymentDate}T00:00:00`) : "",
     ]);
-    row.getCell(3).numFmt = '"PKR" #,##0.00';
+    row.getCell(3).numFmt = '"AED" #,##0.00';
     for (const column of [10, 12]) row.getCell(column).numFmt = "dd-mmm-yyyy";
     row.eachCell((cell) => {
       cell.alignment = { vertical: "middle" };
@@ -237,7 +237,7 @@ function parseStatus<T extends string>(
 
 const aliases: Record<string, string[]> = {
   poNumber: ["ponumber", "pono", "purchaseordernumber", "purchaseorder"],
-  poValue: ["povaluepkr", "povalue", "purchaseordervalue", "amount"],
+  poValue: ["povalueaed", "povaluepkr", "povalue", "purchaseordervalue", "amount"],
   deliveryStatus: ["deliverystatus", "delivery"],
   grnStatus: ["grnstatus"],
   grnNumber: ["grnnumber", "grnno"],

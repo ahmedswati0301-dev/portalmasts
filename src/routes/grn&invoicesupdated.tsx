@@ -124,9 +124,9 @@ const emptyRecord = (): GrnInvoiceRecord => {
   };
 };
 
-const amountFormatter = new Intl.NumberFormat("en-PK", {
+const amountFormatter = new Intl.NumberFormat("en-AE", {
   style: "currency",
-  currency: "PKR",
+  currency: "AED",
   maximumFractionDigits: 2,
 });
 
@@ -840,7 +840,7 @@ function GrnInvoiceTrackerPage() {
                   <th className="bg-[#24558A] px-3 py-3 text-left font-semibold">S No</th>
                   <th className="bg-[#24558A] px-3 py-3 text-left font-semibold">PO Number</th>
                   <th className="bg-[#24558A] px-3 py-3 text-right font-semibold">
-                    PO Value (PKR)
+                    PO Value (AED)
                   </th>
                   <th className="bg-[#24558A] px-3 py-3 text-left font-semibold">Current Stage</th>
                   <th className="bg-[#08775E] px-3 py-3 text-left font-semibold">Delivery</th>
@@ -974,7 +974,7 @@ function GrnInvoiceTrackerPage() {
                     placeholder="e.g. PO6311-002869"
                   />
                 </Field>
-                <Field label="PO Value (PKR)" htmlFor="tracker-po-value">
+                <Field label="PO Value (AED)" htmlFor="tracker-po-value">
                   <Input
                     id="tracker-po-value"
                     type="number"
