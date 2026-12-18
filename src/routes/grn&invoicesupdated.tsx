@@ -1,15 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   ArrowDownToLine,
+  ArrowRight,
   ArrowUpFromLine,
   ChartNoAxesCombined,
+  Check,
+  CheckCircle2,
   ClipboardList,
+  ClipboardCheck,
+  CreditCard,
   Download,
   FileSpreadsheet,
   Pencil,
   Plus,
+  ReceiptText,
   Search,
   Trash2,
+  Truck,
 } from "lucide-react";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -31,6 +38,7 @@ import { toast } from "sonner";
 import { EmptyState, Field, PageTitle, SectionCard, StatCard } from "@/components/common/ui";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Dialog,
   DialogContent,
@@ -170,6 +178,147 @@ function StageBadge({ stage }: { stage: string }) {
     <Badge variant="outline" className={`whitespace-nowrap font-medium ${tone}`}>
       {stage}
     </Badge>
+  );
+}
+
+function POWorkflowPreview({ record }: { record: GrnInvoiceRecord }) {
+  const [open, setOpen] = useState(false);
+  const confirmed = true;
+  const delivered = record.deliveryStatus === "Delivered";
+  const grnUpdated = record.grnStatus === "GRN Updated";
+  const invoiceSubmitted = record.invoiceSubmission === "Submitted";
+  const paymentPaid = record.paymentStatus === "Paid";
+
+  const steps = [
+    {
+      label: "PO Confirmed",
+      detail: "Purchase order added",
+      complete: confirmed,
+      Icon: CheckCircle2,
+      tone: "confirmed",
+    },
+    {
+      label: "Delivery",
+      detail: delivered ? "Delivered" : "Pending",
+      complete: delivered,
+      Icon: Truck,
+      tone: "delivery",
+    },
+    {
+      label: "GRN",
+      detail: grnUpdated ? "GRN Updated" : "Waiting for GRN",
+      complete: grnUpdated,
+      Icon: ClipboardCheck,
+      tone: "grn",
+    },
+    {
+      label: "Invoice",
+      detail: invoiceSubmitted ? "Submitted" : "Not Submitted",
+      complete: invoiceSubmitted,
+      Icon: ReceiptText,
+      tone: "invoice",
+    },
+    {
+      label: "Payment",
+      detail: paymentPaid ? "Paid" : record.paymentStatus,
+      complete: paymentPaid,
+      Icon: CreditCard,
+      tone: "payment",
+    },
+  ];
+
+  const activeIndex = steps.findIndex((step) => !step.complete);
+  const currentStage = currentGrnInvoiceStage(record);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="cursor-pointer rounded-md px-1 py-0.5 font-semibold text-navy outline-none transition hover:bg-[#EDF3FA] hover:text-[#24558A] focus-visible:ring-2 focus-visible:ring-[#24558A]/30"
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={() => setOpen(false)}
+          aria-label={`View workflow for PO ${record.poNumber}`}
+        >
+          {record.poNumber}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        side="bottom"
+        sideOffset={10}
+        className="w-[820px] max-w-[calc(100vw-32px)] rounded-2xl border-0 bg-transparent p-0 shadow-none"
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        aria-label={`Workflow for PO ${record.poNumber}`}
+      >
+        <div className="overflow-hidden rounded-2xl border border-[#CED9E8] bg-white shadow-[0_24px_70px_rgba(15,35,75,0.28)]">
+          <div className="flex items-center justify-between gap-4 bg-gradient-to-r from-[#142D70] via-[#1D477F] to-[#126A5B] px-5 py-4 text-white">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/65">
+                PO workflow
+              </p>
+              <p className="mt-1 text-base font-semibold">{record.poNumber}</p>
+            </div>
+            <StageBadge stage={currentStage} />
+          </div>
+
+          <div className="flex items-start px-5 py-5">
+            {steps.map((step, index) => {
+              const isActive = index === activeIndex;
+              const Icon = step.Icon;
+              const iconClass = step.complete
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                : isActive
+                  ? "border-blue-200 bg-blue-50 text-[#24558A]"
+                  : "border-slate-200 bg-slate-50 text-slate-400";
+
+              return (
+                <div key={step.label} className="flex min-w-0 flex-1 items-start">
+                  <div className="flex w-full min-w-0 flex-col items-center px-1 text-center">
+                    <div className="relative">
+                      <div
+                        className={`grid size-12 place-items-center rounded-2xl border-2 shadow-sm ${iconClass}`}
+                      >
+                        <Icon className="size-5" strokeWidth={2} />
+                      </div>
+                      {step.complete && (
+                        <span className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border-2 border-white bg-emerald-500 text-white shadow-sm">
+                          <Check className="size-3" strokeWidth={3} />
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className={`mt-2 text-xs font-bold ${
+                        step.complete
+                          ? "text-emerald-800"
+                          : isActive
+                            ? "text-[#24558A]"
+                            : "text-slate-500"
+                      }`}
+                    >
+                      {step.label}
+                    </p>
+                    <p className="mt-1 min-h-8 max-w-[128px] text-[10px] leading-4 text-muted-foreground">
+                      {step.detail}
+                    </p>
+                  </div>
+                  {index < steps.length - 1 && (
+                    <div
+                      className={`mt-5 flex shrink-0 items-center ${
+                        step.complete ? "text-emerald-400" : "text-slate-300"
+                      }`}
+                    >
+                      <ArrowRight className="size-4" strokeWidth={2.5} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -862,7 +1011,9 @@ function GrnInvoiceTrackerPage() {
                 {filteredRecords.map((record, index) => (
                   <tr key={record.id} className="border-b border-border/80 hover:bg-muted/40">
                     <td className="px-3 py-3 text-muted-foreground">{index + 1}</td>
-                    <td className="px-3 py-3 font-semibold text-navy">{record.poNumber}</td>
+                    <td className="px-3 py-3 font-semibold text-navy">
+                      <POWorkflowPreview record={record} />
+                    </td>
                     <td className="px-3 py-3 text-right font-medium tabular-nums">
                       {amountFormatter.format(record.poValue)}
                     </td>
