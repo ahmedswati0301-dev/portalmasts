@@ -44,15 +44,39 @@ export function Field({ label, htmlFor, hint, children, className }: { label: st
   );
 }
 
-export function StatCard({ label, value, tone }: { label: string; value: string; tone?: "good" | "bad" }) {
+export function StatCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: "good" | "bad" | "blue" | "orange" | "violet" | "green";
+}) {
+  const toneClasses = {
+    blue: "border-sky-200 bg-gradient-to-br from-sky-50 to-white text-[#24558A]",
+    orange: "border-orange-200 bg-gradient-to-br from-orange-50 to-white text-[#94360F]",
+    violet: "border-violet-200 bg-gradient-to-br from-violet-50 to-white text-[#5141A5]",
+    green: "border-emerald-200 bg-gradient-to-br from-emerald-50 to-white text-[#08775E]",
+  } as const;
+
   return (
-    <div className="rounded-md border border-border bg-card px-5 py-5 shadow-card">
+    <div
+      className={cn(
+        "rounded-md border border-border bg-card px-5 py-5 shadow-card",
+        tone && tone in toneClasses && toneClasses[tone as keyof typeof toneClasses],
+      )}
+    >
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-3 font-display text-[26px] font-semibold leading-none text-navy",
           tone === "good" && "text-success",
           tone === "bad" && "text-destructive",
+          tone === "blue" && "text-[#24558A]",
+          tone === "orange" && "text-[#94360F]",
+          tone === "violet" && "text-[#5141A5]",
+          tone === "green" && "text-[#08775E]",
         )}
       >
         {value}

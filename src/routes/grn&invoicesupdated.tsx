@@ -744,10 +744,10 @@ function GrnInvoiceTrackerPage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total POs" value={String(records.length)} />
-        <StatCard label="Awaiting GRN" value={String(awaitingGrn)} />
-        <StatCard label="Awaiting Invoice" value={String(awaitingInvoice)} />
-        <StatCard label="Awaiting Payment" value={String(awaitingPayment)} />
+        <StatCard label="Total POs" value={String(records.length)} tone="blue" />
+        <StatCard label="Awaiting GRN" value={String(awaitingGrn)} tone="orange" />
+        <StatCard label="Awaiting Invoice" value={String(awaitingInvoice)} tone="violet" />
+        <StatCard label="Awaiting Payment" value={String(awaitingPayment)} tone="green" />
       </div>
 
       <Dialog open={analyticsOpen} onOpenChange={setAnalyticsOpen}>
@@ -766,8 +766,8 @@ function GrnInvoiceTrackerPage() {
             </div>
             <div className="space-y-5 bg-[#F4F7FB] p-4 sm:p-6">
               <div className="grid gap-3 sm:grid-cols-3">
-                <StatCard label="Total POs" value={String(records.length)} />
-                <StatCard label="Awaiting Payment" value={String(awaitingPayment)} />
+                <StatCard label="Total POs" value={String(records.length)} tone="blue" />
+                <StatCard label="Awaiting Payment" value={String(awaitingPayment)} tone="green" />
                 <StatCard
                   label="Completed"
                   value={String(records.filter((record) => record.paymentStatus === "Paid").length)}
