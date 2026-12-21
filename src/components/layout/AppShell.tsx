@@ -48,6 +48,7 @@ import { useAppPreferences, useSaveAppPreferences, useUserProfile } from "@/hook
 import { SupabaseAuthPanel } from "./SupabaseAuthPanel";
 import { GlobalSearch } from "./GlobalSearch";
 import { NotificationCenter } from "./NotificationCenter";
+import { PortalAssistant } from "./PortalAssistant";
 import { DOC_ROUTES, type DocType } from "@/types";
 
 type NavPath =
@@ -314,6 +315,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
+      <PortalAssistant />
       <Dialog open={newDocumentOpen} onOpenChange={setNewDocumentOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

@@ -8,11 +8,20 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv, type ConfigEnv } from "vite";
 
-export default defineConfig({
+const lovableConfig = defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
   },
 });
+
+export default async (configEnv: ConfigEnv) => {
+  const env = loadEnv(configEnv.mode, process.cwd(), "");
+  if (!process.env["LOVABLE_API_KEY"] && env["LOVABLE_API_KEY"]) {
+    process.env["LOVABLE_API_KEY"] = env["LOVABLE_API_KEY"];
+  }
+  return lovableConfig(configEnv);
+};
