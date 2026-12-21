@@ -36,7 +36,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   useDocumentDrafts,
-  useAllDocuments,
   useDocuments,
   useRemoveDocumentDraft,
   useSaveDocument,
@@ -44,7 +43,7 @@ import {
   useSaveSettings,
   useSettings,
 } from "@/hooks/use-data";
-import { copyDocumentToType, createBlankDocument } from "@/services/documents";
+import { createBlankDocument, prepareDocumentCopy } from "@/services/documents";
 import { updateDocumentNumberDate } from "@/services/document-numbering";
 import { jsonTemplate, mapJsonToDocument } from "@/services/json-import";
 import {
@@ -66,7 +65,6 @@ const ICONS = { quotation: FileText, delivery_note: Truck, tax_invoice: Receipt 
 export function DocumentStudio({ type, id }: { type: DocType; id: string | undefined }) {
   const settings = useSettings();
   const documents = useDocuments(type);
-  const allDocuments = useAllDocuments();
   const drafts = useDocumentDrafts();
   const saveMutation = useSaveDocument();
   const saveSettings = useSaveSettings();
@@ -340,28 +338,17 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
 
   const createFromCurrentDocument = async (targetType: DocType) => {
     if (!doc || !settings.data || convertingTo) return;
-    const targetDocuments = allDocuments.data?.filter((candidate) => candidate.type === targetType);
-    const temporaryInvoiceNumber =
-      targetType === "tax_invoice" && !targetDocuments && allDocuments.isError;
-    if (!targetDocuments && !temporaryInvoiceNumber) {
-      toast.error(
-        allDocuments.isError
-          ? "Saved documents could not be loaded. Please try again."
-          : "Please wait for saved documents to finish loading.",
-      );
-      return;
-    }
-
-    const existingNumbers = [
-      ...(targetDocuments ?? []).map((candidate) => candidate.number),
-      ...(drafts.data ?? [])
-        .filter((draft) => draft.type === targetType)
-        .map((draft) => draft.document.number),
-    ];
-    const converted = copyDocumentToType(doc, targetType, settings.data, existingNumbers);
     setConvertingTo(targetType);
 
     try {
+      const { document: converted, invoiceStorageUnavailable } = await prepareDocumentCopy(
+        doc,
+        targetType,
+        settings.data,
+        (drafts.data ?? [])
+          .filter((draft) => draft.type === targetType)
+          .map((draft) => draft.document.number),
+      );
       const timestamp = new Date().toISOString();
       if (dirty) {
         await saveDraftMutation.mutateAsync({
@@ -378,7 +365,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
         updatedAt: timestamp,
       });
 
-      if (temporaryInvoiceNumber) {
+      if (invoiceStorageUnavailable) {
         toast.warning(
           "A local invoice draft is ready, but invoice storage is unavailable. You can review it; saving will be available when storage is restored.",
         );
@@ -555,7 +542,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
               key={targetType}
               type="button"
               variant="outline"
-              disabled={!!convertingTo || (allDocuments.isFetching && !allDocuments.data)}
+              disabled={!!convertingTo}
               onClick={() => void createFromCurrentDocument(targetType)}
             >
               {convertingTo === targetType ? (

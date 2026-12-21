@@ -97,8 +97,31 @@ export function copyDocumentToType(
       targetType === "tax_invoice"
         ? items.reduce((total, item) => total + item.qty * (item.unitCost ?? 0), 0)
         : 0,
-    status: targetType === "tax_invoice" ? "draft" : target.status,
+    ...(targetType === "tax_invoice" ? { status: "draft" as const } : {}),
   };
+}
+
+export async function prepareDocumentCopy(
+  source: DocumentRecord,
+  targetType: DocType,
+  settings: CompanySettings,
+  draftNumbers: string[],
+): Promise<{ document: DocumentRecord; invoiceStorageUnavailable: boolean }> {
+  let savedDocuments: DocumentRecord[];
+  let invoiceStorageUnavailable = false;
+  try {
+    savedDocuments = await storage.documents[targetType].list();
+  } catch (error) {
+    if (targetType !== "tax_invoice") throw error;
+    savedDocuments = [];
+    invoiceStorageUnavailable = true;
+  }
+
+  const document = copyDocumentToType(source, targetType, settings, [
+    ...savedDocuments.map((candidate) => candidate.number),
+    ...draftNumbers,
+  ]);
+  return { document, invoiceStorageUnavailable };
 }
 
 async function logActivity(message: string) {
