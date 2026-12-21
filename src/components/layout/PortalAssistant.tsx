@@ -1,6 +1,6 @@
 import { ArrowUpRight, Bot, LoaderCircle, Send, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,13 +12,19 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/auth-context";
-import { portalAssistantReplySchema, type PortalAssistantReply } from "@/services/portal-assistant";
+import {
+  portalAssistantReplySchema,
+  resolvePortalAssistantCommand,
+  type PortalAssistantReply,
+} from "@/services/portal-assistant";
+import { toast } from "sonner";
 
 type ChatMessage =
   | { role: "assistant"; content: string; actions: PortalAssistantReply["actions"] }
   | { role: "user"; content: string };
 
 const SUGGESTED_QUESTIONS = [
+  "Open GRN & Invoices",
   "How do I create and download an invoice?",
   "Which information is saved in the cloud?",
   "How do I find my previous documents?",
@@ -26,6 +32,7 @@ const SUGGESTED_QUESTIONS = [
 
 export function PortalAssistant() {
   const { session } = useAuth();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -46,6 +53,26 @@ export function PortalAssistant() {
     }
 
     const userMessage: ChatMessage = { role: "user", content };
+    const command = resolvePortalAssistantCommand(content);
+    if (command) {
+      setMessages([
+        ...messages,
+        userMessage,
+        { role: "assistant", content: `Opening ${command.label}.`, actions: [] },
+      ]);
+      setInput("");
+      setError(null);
+      setOpen(false);
+      toast.success(`Opening ${command.label}`);
+      try {
+        await navigate({ to: command.to });
+      } catch {
+        toast.error(`Could not open ${command.label}. Please try again.`);
+        setOpen(true);
+      }
+      return;
+    }
+
     const nextMessages = [...messages, userMessage];
     setMessages(nextMessages);
     setInput("");
@@ -127,8 +154,7 @@ export function PortalAssistant() {
             </div>
           </div>
           <DialogDescription>
-            Ask about any portal page or feature. Get concise help and direct links to the right
-            place.
+            Ask about any feature, or type “Open GRN &amp; Invoices” to jump straight to a page.
           </DialogDescription>
         </DialogHeader>
         <div
