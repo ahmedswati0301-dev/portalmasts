@@ -65,8 +65,8 @@ The disposable-database assertions are in [`supabase/tests/company_access.test.s
 
 ### Portal Assistant
 
-- The authenticated Portal Assistant explains portal features and workflows using Cloudflare Workers AI. It verifies the user's Supabase session and approved company membership before answering.
-- The assistant is read-only and has no access to company records or portal actions. Do not share passwords, API keys, or sensitive customer information in chat. Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` only as server environment variables; Supabase URL and public anon key must also be configured for server-side membership verification.
+- The authenticated Portal Assistant explains portal features and workflows using the server-side Lovable AI Gateway. It verifies the user's Supabase session and approved company membership before answering.
+- The assistant is read-only and has no access to company records or portal actions. Do not share passwords, API keys, or sensitive customer information in chat. Configure `LOVABLE_API_KEY` only as a server environment variable; Supabase URL and public anon key must also be configured for server-side membership verification.
 
 The internal Profit & Loss ledger is company-scoped and stores record headers plus normalized cost items. Linked invoice revenue uses invoice subtotal before output VAT, matching existing reporting. Item costs are synchronized as internal ledger costs and are not rendered in customer-facing documents or PDFs. The database continues to calculate 5% cost VAT, profit, and margin using the existing ledger rules.
 

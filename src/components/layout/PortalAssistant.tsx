@@ -1,5 +1,6 @@
-import { Bot, LoaderCircle, Send, Sparkles } from "lucide-react";
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowUpRight, Bot, LoaderCircle, Send, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,11 +12,11 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/auth-context";
+import { portalAssistantReplySchema, type PortalAssistantReply } from "@/services/portal-assistant";
 
-type ChatMessage = {
-  role: "user" | "assistant";
-  content: string;
-};
+type ChatMessage =
+  | { role: "assistant"; content: string; actions: PortalAssistantReply["actions"] }
+  | { role: "user"; content: string };
 
 const SUGGESTED_QUESTIONS = [
   "How do I create and download an invoice?",
@@ -30,6 +31,11 @@ export function PortalAssistant() {
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const conversationEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    conversationEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, sending, error, open]);
 
   const sendMessage = async (text: string) => {
     const content = text.trim();
@@ -53,18 +59,26 @@ export function PortalAssistant() {
           Authorization: `Bearer ${session.access_token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ messages: nextMessages.slice(-10) }),
+        body: JSON.stringify({
+          messages: nextMessages.slice(-8).map(({ role, content }) => ({ role, content })),
+        }),
       });
-      const payload = (await response.json()) as { answer?: unknown; error?: unknown };
+      const payload: unknown = await response.json();
       if (!response.ok) {
+        const errorMessage =
+          payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
         throw new Error(
-          typeof payload.error === "string" ? payload.error : "The assistant could not respond.",
+          typeof errorMessage === "string" ? errorMessage : "The assistant could not respond.",
         );
       }
-      if (typeof payload.answer !== "string" || !payload.answer.trim()) {
+      const reply = portalAssistantReplySchema.safeParse(payload);
+      if (!reply.success) {
         throw new Error("The assistant returned an invalid reply. Please try again.");
       }
-      setMessages([...nextMessages, { role: "assistant", content: payload.answer.trim() }]);
+      setMessages([
+        ...nextMessages,
+        { role: "assistant", content: reply.data.answer, actions: reply.data.actions },
+      ]);
     } catch (reason) {
       setMessages(messages);
       setInput(content);
@@ -100,13 +114,21 @@ export function PortalAssistant() {
       </DialogTrigger>
       <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <DialogHeader className="border-b px-5 py-4 pr-12 text-left">
-          <DialogTitle className="flex items-center gap-2">
-            <Bot className="size-5 text-primary" />
-            Portal Assistant
-          </DialogTitle>
+          <div className="flex items-center gap-3">
+            <div className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+              <Bot className="size-5" />
+            </div>
+            <div>
+              <DialogTitle>MAS TECH Support Desk</DialogTitle>
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                Portal Assistant · Instant guidance
+              </p>
+            </div>
+          </div>
           <DialogDescription>
-            Ask about portal features and workflows. Replies are informational and cannot access
-            your records.
+            Ask about any portal page or feature. Get concise help and direct links to the right
+            place.
           </DialogDescription>
         </DialogHeader>
         <div
@@ -139,13 +161,39 @@ export function PortalAssistant() {
             messages.map((message, index) => (
               <div
                 key={`${index}-${message.role}`}
-                className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 ${
+                className={`max-w-[92%] ${
                   message.role === "user"
-                    ? "ml-auto rounded-tr-sm bg-primary text-primary-foreground"
-                    : "rounded-tl-sm bg-muted"
+                    ? "ml-auto rounded-2xl rounded-tr-sm bg-primary px-4 py-3 text-primary-foreground"
+                    : ""
                 }`}
               >
-                {message.content}
+                <p
+                  className={`whitespace-pre-wrap text-sm leading-6 ${
+                    message.role === "assistant"
+                      ? "rounded-2xl rounded-tl-sm bg-muted px-4 py-3"
+                      : ""
+                  }`}
+                >
+                  {message.content}
+                </p>
+                {message.role === "assistant" && message.actions.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {message.actions.map((action) => (
+                      <Button
+                        key={`${action.to}-${action.label}`}
+                        variant="outline"
+                        size="sm"
+                        className="rounded-lg"
+                        asChild
+                      >
+                        <Link to={action.to} onClick={() => setOpen(false)}>
+                          {action.label}
+                          <ArrowUpRight />
+                        </Link>
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
             ))
           )}
@@ -156,10 +204,14 @@ export function PortalAssistant() {
             </p>
           )}
           {error && (
-            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+            <p
+              className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              role="alert"
+            >
               {error}
             </p>
           )}
+          <div ref={conversationEndRef} />
         </div>
         <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t p-3">
           <Textarea
