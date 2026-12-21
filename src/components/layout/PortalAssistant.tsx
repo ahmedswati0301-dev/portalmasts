@@ -242,7 +242,10 @@ export function PortalAssistant() {
         <form onSubmit={handleSubmit} className="flex items-end gap-2 border-t p-3">
           <Textarea
             value={input}
-            onChange={(event) => setInput(event.target.value)}
+            onChange={(event) => {
+              setInput(event.target.value);
+              if (error) setError(null);
+            }}
             onKeyDown={handleKeyDown}
             placeholder="Ask about using the portal…"
             aria-label="Your message"

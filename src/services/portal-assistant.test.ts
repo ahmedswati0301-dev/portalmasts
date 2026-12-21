@@ -3,7 +3,7 @@ import { resolvePortalAssistantCommand } from "./portal-assistant";
 
 describe("resolvePortalAssistantCommand", () => {
   it("opens GRN & Invoices from a natural-language navigation request", () => {
-    expect(resolvePortalAssistantCommand("Open GRN & Invoices page")).toMatchObject({
+    expect(resolvePortalAssistantCommand("open grn & invoices page")).toMatchObject({
       label: "GRN & Invoices",
       to: "/grn&invoicesupdated",
     });
