@@ -157,7 +157,7 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
   const panel = (
     <section
       aria-labelledby="daily-follow-up-title"
-      className="fixed bottom-24 right-3 z-50 flex max-h-[calc(100dvh-7rem)] w-[calc(100vw-1.5rem)] max-w-[440px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white text-slate-900 shadow-[0_24px_80px_rgba(10,25,55,0.3)] sm:right-6"
+      className="fixed bottom-32 right-3 z-30 flex max-h-[calc(100dvh-9rem)] w-[calc(100vw-1.5rem)] max-w-[440px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white text-slate-900 shadow-[0_24px_80px_rgba(10,25,55,0.3)] sm:right-6"
     >
       <header className="relative overflow-hidden bg-gradient-to-br from-[#102A56] via-[#164274] to-[#0A7166] px-4 py-3 text-white sm:px-5">
         <div
@@ -378,7 +378,7 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
             ? `Open daily follow-ups, ${openCount} remaining`
             : "Open daily follow-ups, all caught up"
         }
-        className="fixed bottom-24 right-3 z-50 inline-flex h-12 items-center gap-2.5 rounded-full border border-white/15 bg-gradient-to-r from-[#102A56] to-[#0A7166] px-4 text-sm font-semibold text-white shadow-[0_12px_35px_rgba(10,25,55,0.3)] transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:right-6"
+        className="fixed bottom-32 right-3 z-30 inline-flex h-12 items-center gap-2.5 rounded-full border border-white/15 bg-gradient-to-r from-[#102A56] to-[#0A7166] px-4 text-sm font-semibold text-white shadow-[0_12px_35px_rgba(10,25,55,0.3)] transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:right-6"
       >
         {openCount > 0 ? (
           <CircleAlert className="size-4 text-amber-200" aria-hidden="true" />

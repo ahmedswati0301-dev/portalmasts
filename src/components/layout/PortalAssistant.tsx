@@ -164,7 +164,7 @@ export function PortalAssistant() {
       <DialogTrigger asChild>
         <Button
           type="button"
-          className="fixed bottom-5 right-5 z-40 h-12 rounded-full px-5 shadow-lg"
+          className="fixed bottom-12 right-5 z-30 h-12 rounded-full px-5 shadow-lg"
           aria-label="Open Portal Assistant"
         >
           <Sparkles />

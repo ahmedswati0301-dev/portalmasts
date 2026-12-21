@@ -1003,12 +1003,14 @@ function GrnInvoiceTrackerPage() {
                   <th className="bg-[#0A713F] px-3 py-3 text-left font-semibold">
                     Expected Payment
                   </th>
-                  <th className="bg-[#203A66] px-3 py-3 text-right font-semibold">Actions</th>
+                  <th className="sticky right-0 z-40 bg-[#203A66] px-3 py-3 text-right font-semibold">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {filteredRecords.map((record, index) => (
-                  <tr key={record.id} className="border-b border-border/80 hover:bg-muted/40">
+                  <tr key={record.id} className="group border-b border-border/80 hover:bg-muted/40">
                     <td className="px-3 py-3 text-muted-foreground">{index + 1}</td>
                     <td className="px-3 py-3 font-semibold text-navy">
                       <POWorkflowPreview record={record} />
@@ -1040,7 +1042,7 @@ function GrnInvoiceTrackerPage() {
                           expectedPaymentDateFromInvoiceDate(record.invoiceDate),
                       )}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="sticky right-0 z-40 bg-background px-3 py-3 group-hover:bg-muted/40">
                       <div className="flex justify-end gap-1">
                         <Button
                           type="button"
