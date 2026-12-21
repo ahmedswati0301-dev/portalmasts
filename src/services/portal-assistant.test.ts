@@ -9,6 +9,15 @@ describe("getPortalAssistantAnswer", () => {
     });
   });
 
+  it("answers the built-in create-and-download invoice question with both workflows", () => {
+    const answer = getPortalAssistantAnswer("How do I create and download an invoice?");
+
+    expect(answer?.answer).toContain("Enter the customer and item details");
+    expect(answer?.answer).toContain("click Save");
+    expect(answer?.answer).toContain("Ctrl+P");
+    expect(answer?.actions).toEqual([{ label: "Open Tax Invoices", to: "/tax-invoice" }]);
+  });
+
   it("answers Roman Urdu questions in Roman Urdu", () => {
     expect(getPortalAssistantAnswer("invoice kaise banaun")).toMatchObject({
       answer: expect.stringContaining("Tax Invoice banane ke liye"),

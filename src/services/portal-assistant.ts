@@ -77,6 +77,17 @@ export function getPortalAssistantAnswer(question: string): PortalAssistantReply
   const includesAny = (...terms: string[]) => terms.some((term) => text.includes(term));
 
   if (includesAny("invoice", "billing", "bill")) {
+    if (
+      includesAny("pdf", "print", "download", "share") &&
+      includesAny("create", "make", "new", "prepare", "generate", "bana", "banaye", "banau")
+    ) {
+      return reply(
+        "To create and download a Tax Invoice:\n1. Open Tax Invoices. For a new invoice, press Ctrl+N and choose Tax Invoice.\n2. Enter the customer and item details, then click Save.\n3. Press Ctrl+P to open the print/PDF workflow and download or print it.",
+        "Tax Invoice banane aur download karne ke liye:\n1. Tax Invoices kholein. Naya invoice banane ke liye Ctrl+N dabakar Tax Invoice choose karein.\n2. Customer aur items ki details bhar kar Save dabayein.\n3. PDF/print ke liye Ctrl+P dabayein aur download karein.",
+        "Open Tax Invoices",
+        "/tax-invoice",
+      );
+    }
     if (includesAny("pdf", "print", "download", "share")) {
       return reply(
         "To print or download a Tax Invoice PDF:\n1. Open Tax Invoices and select the invoice.\n2. Choose Print/PDF, or press Ctrl+P while the invoice is open.",
