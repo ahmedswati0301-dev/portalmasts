@@ -21,6 +21,12 @@ interface ActiveDrag {
   moved: boolean;
 }
 
+export function isNestedInteractiveTarget(target: EventTarget | null, currentTarget: HTMLElement) {
+  if (!(target instanceof Element)) return false;
+  const interactiveTarget = target.closest<HTMLElement>("button, a, input, [role='button']");
+  return Boolean(interactiveTarget && interactiveTarget !== currentTarget);
+}
+
 export function useDraggableControl(userId: string, control: FloatingControlName) {
   const preferences = useAppPreferences();
   const { mutate: savePreferences, isPending: saving } = useSaveAppPreferences();
@@ -35,9 +41,8 @@ export function useDraggableControl(userId: string, control: FloatingControlName
 
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
-      const target = event.target;
       if (
-        (target instanceof Element && target.closest("button, a, input, [role='button']")) ||
+        isNestedInteractiveTarget(event.target, event.currentTarget) ||
         !preferences.data ||
         saving ||
         !event.isPrimary ||
