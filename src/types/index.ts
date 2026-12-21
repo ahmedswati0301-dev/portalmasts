@@ -203,6 +203,13 @@ export interface ActivityEntry {
 export interface AppPreferences {
   theme: "light" | "dark";
   recentSearches: string[];
+  dailyFollowUpChecklists?: Record<
+    string,
+    {
+      date: string;
+      completedIds: string[];
+    }
+  >;
 }
 
 export type ProfileDesignation =

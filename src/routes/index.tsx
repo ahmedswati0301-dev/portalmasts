@@ -27,7 +27,6 @@ import {
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { EmptyState, Field, SectionCard } from "@/components/common/ui";
-import { DailyBusinessBrief } from "@/components/dashboard/DailyBusinessBrief";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,7 +51,6 @@ import {
   useActivity,
   useAllDocuments,
   useFinancials,
-  useGrnInvoiceTracker,
   useProfitLossRecords,
   useRemoveSupplier,
   useSaveSupplier,
@@ -588,7 +586,6 @@ function getPaymentAgeDetail(
 function Dashboard() {
   const documents = useAllDocuments();
   const profitLossRecords = useProfitLossRecords();
-  const grnInvoiceTracker = useGrnInvoiceTracker();
   const financials = useFinancials();
   const activity = useActivity();
   const settings = useSettings();
@@ -721,19 +718,6 @@ function Dashboard() {
           {documents.error?.message ?? profitLossRecords.error?.message}
         </p>
       )}
-
-      <DailyBusinessBrief
-        grnRecords={grnInvoiceTracker.data ?? []}
-        grnLoading={grnInvoiceTracker.isPending}
-        grnError={grnInvoiceTracker.error}
-        onRetryGrn={() => void grnInvoiceTracker.refetch()}
-        invoices={records}
-        invoicesLoading={profitLossRecords.isPending}
-        invoicesError={profitLossRecords.error}
-        onRetryInvoices={() => void profitLossRecords.refetch()}
-        currency={currency}
-        today={today}
-      />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <DashboardMetricCard

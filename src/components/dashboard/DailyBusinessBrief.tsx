@@ -1,303 +1,486 @@
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowRight,
+  ArrowUpRight,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   CircleAlert,
   ClipboardCheck,
-  Clock3,
   CreditCard,
+  LoaderCircle,
   RefreshCw,
   Sparkles,
 } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { formatLongDate, formatMoney } from "@/services/calc";
-import { classifyProfitLossPaymentCategory } from "@/services/profitLossRecords";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  useAppPreferences,
+  useGrnInvoiceTracker,
+  useProfitLossRecords,
+  useSaveAppPreferences,
+  useSettings,
+} from "@/hooks/use-data";
+import { formatLongDate, formatMoney, todayIso } from "@/services/calc";
 import { getDailyBusinessFollowUps } from "@/services/daily-business-brief";
-import type { GrnInvoiceRecord, ProfitLossRecord } from "@/types";
+import { classifyProfitLossPaymentCategory } from "@/services/profitLossRecords";
 
-interface DailyBusinessBriefProps {
-  grnRecords: GrnInvoiceRecord[];
-  grnLoading: boolean;
-  grnError: Error | null;
-  onRetryGrn: () => void;
-  invoices: ProfitLossRecord[];
-  invoicesLoading: boolean;
-  invoicesError: Error | null;
-  onRetryInvoices: () => void;
-  currency: string;
-  today: string;
-}
-
-function BriefStat({
-  label,
-  value,
-  detail,
-  icon: Icon,
-  tone,
-}: {
-  label: string;
-  value: string;
+type FollowUpItem = {
+  id: string;
+  kind: "grn" | "payment";
+  title: string;
   detail: string;
-  icon: typeof ClipboardCheck;
-  tone: "amber" | "blue" | "green" | "rose";
-}) {
-  const tones = {
-    amber:
-      "border-amber-200/80 bg-amber-50/80 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/[0.08] dark:text-amber-300",
-    blue: "border-blue-200/80 bg-blue-50/80 text-blue-700 dark:border-blue-400/20 dark:bg-blue-400/[0.08] dark:text-blue-300",
-    green:
-      "border-emerald-200/80 bg-emerald-50/80 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/[0.08] dark:text-emerald-300",
-    rose: "border-rose-200/80 bg-rose-50/80 text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/[0.08] dark:text-rose-300",
-  };
+  amount: number;
+  overdue: boolean;
+};
 
-  return (
-    <div className={`rounded-2xl border p-3.5 ${tones[tone]}`}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] opacity-80">{label}</p>
-        <Icon className="size-4 shrink-0" aria-hidden="true" />
-      </div>
-      <p className="mt-2 truncate font-display text-xl font-bold leading-tight text-navy sm:text-2xl">
-        {value}
-      </p>
-      <p className="mt-1 truncate text-[11px] text-muted-foreground">{detail}</p>
-    </div>
-  );
+function greetingForHour(hour: number) {
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
 }
 
-function FollowUpError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/[0.06] dark:text-rose-200 sm:flex-row sm:items-center sm:justify-between">
-      <p role="alert">{message}</p>
-      <Button type="button" size="sm" variant="outline" onClick={onRetry}>
-        <RefreshCw aria-hidden="true" />
-        Try again
-      </Button>
-    </div>
+export function DailyBusinessBrief({ userId }: { userId: string }) {
+  const [minimized, setMinimized] = useState(false);
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const today = todayIso();
+  const grnQuery = useGrnInvoiceTracker();
+  const invoicesQuery = useProfitLossRecords();
+  const preferences = useAppPreferences();
+  const savePreferences = useSaveAppPreferences();
+  const settings = useSettings();
+  const savedChecklist = preferences.data?.dailyFollowUpChecklists?.[userId];
+  const { pendingGrn, pendingPayments, pendingPaymentValue } = getDailyBusinessFollowUps(
+    grnQuery.data ?? [],
+    invoicesQuery.data ?? [],
+    today,
   );
-}
+  const currency = settings.data?.currency ?? "AED";
 
-export function DailyBusinessBrief({
-  grnRecords,
-  grnLoading,
-  grnError,
-  onRetryGrn,
-  invoices,
-  invoicesLoading,
-  invoicesError,
-  onRetryInvoices,
-  currency,
-  today,
-}: DailyBusinessBriefProps) {
-  const { pendingGrn, pendingPayments, pendingGrnValue, pendingPaymentValue, overduePayments } =
-    getDailyBusinessFollowUps(grnRecords, invoices, today);
-  const briefDate = new Intl.DateTimeFormat("en-AE", {
+  const items = useMemo<FollowUpItem[]>(
+    () => [
+      ...pendingGrn.map((record) => ({
+        id: `grn:${record.id}`,
+        kind: "grn" as const,
+        title: record.poNumber,
+        detail: `Delivered · waiting for GRN · updated ${formatLongDate(record.updatedAt.slice(0, 10))}`,
+        amount: record.poValue,
+        overdue: false,
+      })),
+      ...pendingPayments.map((record) => ({
+        id: `invoice:${record.id}`,
+        kind: "payment" as const,
+        title: record.invoiceNumber,
+        detail: `${record.customerName} · ${formatLongDate(record.invoiceDate)}`,
+        amount: record.invoiceAmount,
+        overdue: classifyProfitLossPaymentCategory(record, today) === "overdue",
+      })),
+    ],
+    [pendingGrn, pendingPayments, today],
+  );
+  const openCount = items.filter((item) => !completedIds.includes(item.id)).length;
+  const completedCount = items.length - openCount;
+  const dataLoading = grnQuery.isPending || invoicesQuery.isPending;
+  const dataError = grnQuery.isError || invoicesQuery.isError;
+  const allDone = !dataLoading && !dataError && items.length > 0 && openCount === 0;
+  const noFollowUps = !dataLoading && !dataError && items.length === 0;
+  const todayLabel = new Intl.DateTimeFormat("en-AE", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
-  }).format(new Date());
-  const dateLabel = (value: string) => (value ? formatLongDate(value) : "Date not recorded");
+  }).format(new Date(`${today}T12:00:00`));
 
-  return (
+  useEffect(() => {
+    if (!savedChecklist || savedChecklist.date !== today) {
+      setCompletedIds([]);
+      return;
+    }
+    setCompletedIds(savedChecklist.completedIds);
+  }, [savedChecklist, today]);
+
+  const markFollowUp = (id: string, checked: boolean) => {
+    if (!preferences.data) {
+      toast.error("Follow-up status is still loading. Please try again.");
+      return;
+    }
+    const previousIds = completedIds;
+    const nextIds = checked
+      ? [...new Set([...completedIds, id])]
+      : completedIds.filter((completedId) => completedId !== id);
+    setCompletedIds(nextIds);
+    savePreferences.mutate(
+      {
+        ...preferences.data,
+        dailyFollowUpChecklists: {
+          ...preferences.data.dailyFollowUpChecklists,
+          [userId]: { date: today, completedIds: nextIds },
+        },
+      },
+      {
+        onError: (error) => {
+          setCompletedIds(previousIds);
+          toast.error(error.message || "Could not save this follow-up status.");
+        },
+      },
+    );
+  };
+
+  const retryData = () => {
+    void Promise.all([grnQuery.refetch(), invoicesQuery.refetch()]);
+  };
+
+  const panel = (
     <section
-      aria-labelledby="daily-business-brief-title"
-      className="relative isolate overflow-hidden rounded-[26px] border border-slate-200/80 bg-gradient-to-br from-[#0B1C3A] via-[#12375E] to-[#0B665D] p-4 text-white shadow-xl shadow-slate-950/10 sm:p-6"
+      aria-labelledby="daily-follow-up-title"
+      className="fixed bottom-24 right-3 z-50 flex max-h-[calc(100dvh-7rem)] w-[calc(100vw-1.5rem)] max-w-[440px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white text-slate-900 shadow-[0_24px_80px_rgba(10,25,55,0.3)] sm:right-6"
     >
-      <div
-        className="pointer-events-none absolute -right-20 -top-24 -z-10 size-72 rounded-full bg-cyan-300/15 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute -bottom-36 left-[38%] -z-10 size-72 rounded-full bg-emerald-300/10 blur-3xl"
-        aria-hidden="true"
-      />
-
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-100">
+      <header className="relative overflow-hidden bg-gradient-to-br from-[#102A56] via-[#164274] to-[#0A7166] px-4 pb-4 pt-4 text-white sm:px-5">
+        <div
+          className="pointer-events-none absolute -right-10 -top-14 size-40 rounded-full bg-cyan-300/15 blur-2xl"
+          aria-hidden="true"
+        />
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.15em] text-cyan-100">
               <Sparkles className="size-3" aria-hidden="true" />
-              Daily Business Brief
+              Daily follow-up desk
             </span>
             <h2
-              id="daily-business-brief-title"
-              className="mt-3 font-display text-2xl font-bold tracking-tight sm:text-3xl"
+              id="daily-follow-up-title"
+              className="mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl"
             >
-              Aaj ke follow-ups
+              {greetingForHour(new Date().getHours())} — aaj ke follow-ups
             </h2>
-            <p className="mt-1 text-sm leading-5 text-blue-100/80">
-              Pending GRNs aur customer payments — sab se zaroori kaam pehle.
+            <p className="mt-1 text-xs text-blue-100/85">
+              GRN updates aur customer payment collection.
             </p>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.08] px-3 py-2 text-xs font-medium text-white/85">
-            <CalendarDays className="size-4 text-cyan-200" aria-hidden="true" />
-            <time dateTime={today}>{briefDate}</time>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-9 shrink-0 rounded-full text-white hover:bg-white/15 hover:text-white"
+            aria-label="Minimize today's follow-ups"
+            title="Minimize"
+            onClick={() => setMinimized(true)}
+          >
+            <ChevronDown className="size-5" aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div className="relative mt-3 flex flex-wrap items-center gap-2 text-[10px]">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-white/90">
+            <CalendarDays className="size-3.5 text-cyan-200" aria-hidden="true" />
+            <time dateTime={today}>{todayLabel}</time>
+          </span>
+          <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-white/90">
+            {dataLoading
+              ? "Loading your priorities…"
+              : `${openCount} follow-up${openCount === 1 ? "" : "s"} left`}
+          </span>
+        </div>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="grid grid-cols-3 gap-2 border-b border-slate-100 bg-slate-50/80 p-3">
+          <div className="rounded-xl border border-amber-100 bg-amber-50 px-2.5 py-2">
+            <p className="text-[9px] font-bold uppercase tracking-wide text-amber-700">
+              GRN pending
+            </p>
+            <p className="mt-1 font-display text-lg font-bold leading-none text-slate-900">
+              {grnQuery.isPending ? "—" : pendingGrn.length}
+            </p>
+          </div>
+          <div className="rounded-xl border border-blue-100 bg-blue-50 px-2.5 py-2">
+            <p className="text-[9px] font-bold uppercase tracking-wide text-blue-700">Payments</p>
+            <p className="mt-1 font-display text-lg font-bold leading-none text-slate-900">
+              {invoicesQuery.isPending ? "—" : pendingPayments.length}
+            </p>
+          </div>
+          <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-2.5 py-2">
+            <p className="text-[9px] font-bold uppercase tracking-wide text-emerald-700">
+              To collect
+            </p>
+            <p className="mt-1 truncate font-display text-sm font-bold leading-5 text-slate-900">
+              {invoicesQuery.isPending ? "—" : formatMoney(pendingPaymentValue, currency)}
+            </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-          <BriefStat
-            label="GRN pending"
-            value={grnLoading ? "—" : String(pendingGrn.length)}
-            detail={
-              grnLoading
-                ? "Loading PO tracker"
-                : `${formatMoney(pendingGrnValue, currency)} PO value`
-            }
-            icon={ClipboardCheck}
-            tone="amber"
-          />
-          <BriefStat
-            label="Payment follow-ups"
-            value={invoicesLoading ? "—" : String(pendingPayments.length)}
-            detail={invoicesLoading ? "Loading receivables" : "Unpaid customer invoices"}
-            icon={CreditCard}
-            tone="blue"
-          />
-          <BriefStat
-            label="To collect"
-            value={invoicesLoading ? "—" : formatMoney(pendingPaymentValue, currency)}
-            detail="Total outstanding invoice value"
-            icon={Clock3}
-            tone="green"
-          />
-          <BriefStat
-            label="30+ days overdue"
-            value={invoicesLoading ? "—" : String(overduePayments.length)}
-            detail="Prioritize these payment calls"
-            icon={CircleAlert}
-            tone="rose"
-          />
-        </div>
+        {dataError && (
+          <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5">
+            <p role="alert" className="text-xs text-rose-800">
+              {grnQuery.error?.message ??
+                invoicesQuery.error?.message ??
+                "Could not load follow-ups."}
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={retryData}>
+              <RefreshCw aria-hidden="true" />
+              Retry
+            </Button>
+          </div>
+        )}
 
-        <div className="grid gap-3 lg:grid-cols-2">
-          <div className="min-w-0 rounded-2xl border border-white/15 bg-white/[0.96] p-3.5 text-navy shadow-lg shadow-slate-950/10 sm:p-4">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800">
-                  <ClipboardCheck className="size-4" aria-hidden="true" />
+        {preferences.isError && (
+          <p
+            role="alert"
+            className="mx-3 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800"
+          >
+            Follow-up completion could not be loaded. Please refresh and try again.
+          </p>
+        )}
+
+        {dataLoading ? (
+          <div className="flex items-center justify-center gap-2 px-4 py-10 text-sm text-slate-500">
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+            Preparing today's follow-ups…
+          </div>
+        ) : noFollowUps || allDone ? (
+          <div className="px-5 py-8 text-center">
+            <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-emerald-100 text-emerald-700">
+              <CheckCircle2 className="size-6" aria-hidden="true" />
+            </span>
+            <h3 className="mt-3 text-base font-bold text-slate-900">
+              {noFollowUps ? "You're all caught up" : "Today's follow-ups are complete"}
+            </h3>
+            <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-slate-500">
+              {noFollowUps
+                ? "No GRN or customer payment follow-ups are due right now."
+                : `Great work — all ${items.length} follow-ups have been marked complete for today.`}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-3">
+              <div>
+                <p className="text-xs font-bold text-slate-900">Today's action list</p>
+                <p className="mt-0.5 text-[10px] text-slate-500">
+                  Tick a box once you've followed up.
+                </p>
+              </div>
+              {items.length > 0 && (
+                <span className="text-[10px] font-semibold tabular-nums text-slate-500">
+                  {completedCount}/{items.length} done
                 </span>
-                <div className="min-w-0">
-                  <h3 className="truncate text-sm font-bold">GRN follow-ups</h3>
-                  <p className="text-[11px] text-muted-foreground">Delivered POs waiting for GRN</p>
-                </div>
-              </div>
-              <Button asChild size="sm" variant="outline" className="shrink-0 rounded-xl">
-                <Link to="/grn&invoicesupdated">
-                  Open tracker
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
+              )}
             </div>
-            {grnError ? (
-              <FollowUpError message={grnError.message} onRetry={onRetryGrn} />
-            ) : grnLoading ? (
-              <p className="rounded-xl bg-slate-50 px-3 py-5 text-center text-xs text-muted-foreground">
-                Loading GRN follow-ups…
-              </p>
-            ) : pendingGrn.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-4 text-xs font-medium text-emerald-800">
-                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                No delivered POs are waiting for a GRN.
+            {items.length > 0 && (
+              <div className="mx-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-[width]"
+                  style={{ width: `${(completedCount / items.length) * 100}%` }}
+                />
               </div>
-            ) : (
-              <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
-                {pendingGrn.slice(0, 5).map((record) => (
-                  <li
-                    key={record.id}
-                    className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-1"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold">{record.poNumber}</p>
-                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                        Delivered · waiting for GRN · updated{" "}
-                        {dateLabel(record.updatedAt.slice(0, 10))}
-                      </p>
-                    </div>
-                    <p className="shrink-0 text-right text-xs font-semibold tabular-nums">
-                      {formatMoney(record.poValue, currency)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
             )}
-            {pendingGrn.length > 5 && !grnError && (
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Showing 5 of {pendingGrn.length} pending GRNs.
-              </p>
-            )}
-          </div>
 
-          <div className="min-w-0 rounded-2xl border border-white/15 bg-white/[0.96] p-3.5 text-navy shadow-lg shadow-slate-950/10 sm:p-4">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-800">
-                  <CreditCard className="size-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="truncate text-sm font-bold">Customer payment follow-ups</h3>
-                  <p className="text-[11px] text-muted-foreground">Overdue invoices appear first</p>
-                </div>
-              </div>
-              <Button asChild size="sm" variant="outline" className="shrink-0 rounded-xl">
-                <Link to="/profit-loss">
-                  Open receivables
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
-            </div>
-            {invoicesError ? (
-              <FollowUpError message={invoicesError.message} onRetry={onRetryInvoices} />
-            ) : invoicesLoading ? (
-              <p className="rounded-xl bg-slate-50 px-3 py-5 text-center text-xs text-muted-foreground">
-                Loading payment follow-ups…
-              </p>
-            ) : pendingPayments.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-4 text-xs font-medium text-emerald-800">
-                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-                No unpaid customer invoices to follow up.
-              </div>
-            ) : (
-              <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
-                {pendingPayments.slice(0, 5).map((record) => {
-                  const overdue = classifyProfitLossPaymentCategory(record, today) === "overdue";
-                  return (
-                    <li
-                      key={record.id}
-                      className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-1"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <p className="truncate text-xs font-bold">{record.invoiceNumber}</p>
-                          <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${
-                              overdue ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {overdue ? "30+ DAYS" : "FOLLOW UP"}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                          {record.customerName} · {dateLabel(record.invoiceDate)}
-                        </p>
-                      </div>
-                      <p className="shrink-0 text-right text-xs font-semibold tabular-nums">
-                        {formatMoney(record.invoiceAmount, currency)}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
+            {pendingGrn.length > 0 && (
+              <FollowUpGroup
+                title="GRN pending"
+                count={pendingGrn.length}
+                icon={ClipboardCheck}
+                iconTone="amber"
+                linkTo="/grn&invoicesupdated"
+                linkLabel="Open tracker"
+              >
+                {items
+                  .filter((item) => item.kind === "grn")
+                  .map((item) => (
+                    <FollowUpRow
+                      key={item.id}
+                      item={item}
+                      currency={currency}
+                      checked={completedIds.includes(item.id)}
+                      disabled={
+                        preferences.isPending || preferences.isError || savePreferences.isPending
+                      }
+                      onCheckedChange={(checked) => markFollowUp(item.id, checked)}
+                    />
+                  ))}
+              </FollowUpGroup>
             )}
-            {pendingPayments.length > 5 && !invoicesError && (
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Showing 5 of {pendingPayments.length} unpaid invoices.
-              </p>
+
+            {pendingPayments.length > 0 && (
+              <FollowUpGroup
+                title="Customer payments"
+                count={pendingPayments.length}
+                icon={CreditCard}
+                iconTone="blue"
+                linkTo="/profit-loss"
+                linkLabel="Open receivables"
+              >
+                {items
+                  .filter((item) => item.kind === "payment")
+                  .map((item) => (
+                    <FollowUpRow
+                      key={item.id}
+                      item={item}
+                      currency={currency}
+                      checked={completedIds.includes(item.id)}
+                      disabled={
+                        preferences.isPending || preferences.isError || savePreferences.isPending
+                      }
+                      onCheckedChange={(checked) => markFollowUp(item.id, checked)}
+                    />
+                  ))}
+              </FollowUpGroup>
             )}
-          </div>
-        </div>
+          </>
+        )}
       </div>
+
+      <footer className="flex items-center justify-between gap-3 border-t border-slate-100 bg-white px-4 py-2.5">
+        <p className="text-[10px] text-slate-500">
+          {allDone
+            ? "Status saved for today"
+            : `${formatMoney(
+                pendingGrn.reduce((sum, record) => sum + record.poValue, 0),
+                currency,
+              )} PO value · ${formatMoney(pendingPaymentValue, currency)} receivable`}
+        </p>
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+          <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+          MAS TECH
+        </span>
+      </footer>
     </section>
+  );
+
+  if (minimized) {
+    return (
+      <button
+        type="button"
+        onClick={() => setMinimized(false)}
+        aria-label={
+          openCount > 0
+            ? `Open daily follow-ups, ${openCount} remaining`
+            : "Open daily follow-ups, all caught up"
+        }
+        className="fixed bottom-24 right-3 z-50 inline-flex h-12 items-center gap-2.5 rounded-full border border-white/15 bg-gradient-to-r from-[#102A56] to-[#0A7166] px-4 text-sm font-semibold text-white shadow-[0_12px_35px_rgba(10,25,55,0.3)] transition hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:right-6"
+      >
+        {openCount > 0 ? (
+          <CircleAlert className="size-4 text-amber-200" aria-hidden="true" />
+        ) : (
+          <CheckCircle2 className="size-4 text-emerald-200" aria-hidden="true" />
+        )}
+        <span>Follow-ups</span>
+        <span className="grid min-w-6 place-items-center rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] tabular-nums">
+          {openCount > 0 ? openCount : "✓"}
+        </span>
+      </button>
+    );
+  }
+
+  return panel;
+}
+
+function FollowUpGroup({
+  title,
+  count,
+  icon: Icon,
+  iconTone,
+  linkTo,
+  linkLabel,
+  children,
+}: {
+  title: string;
+  count: number;
+  icon: typeof ClipboardCheck;
+  iconTone: "amber" | "blue";
+  linkTo: "/grn&invoicesupdated" | "/profit-loss";
+  linkLabel: string;
+  children: ReactNode;
+}) {
+  const iconTones = {
+    amber: "bg-amber-100 text-amber-800",
+    blue: "bg-blue-100 text-blue-800",
+  };
+
+  return (
+    <section className="px-3 pb-1 pt-3">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className={`grid size-7 shrink-0 place-items-center rounded-lg ${iconTones[iconTone]}`}
+          >
+            <Icon className="size-3.5" aria-hidden="true" />
+          </span>
+          <h3 className="truncate text-[11px] font-bold text-slate-800">{title}</h3>
+          <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold tabular-nums text-slate-600">
+            {count}
+          </span>
+        </div>
+        <Button
+          asChild
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-7 shrink-0 px-2 text-[10px]"
+        >
+          <Link to={linkTo}>
+            {linkLabel}
+            <ArrowUpRight className="size-3" aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
+      <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100">
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+function FollowUpRow({
+  item,
+  currency,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  item: FollowUpItem;
+  currency: string;
+  checked: boolean;
+  disabled: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <li
+      className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 px-3 py-2.5 transition-colors ${
+        checked ? "bg-emerald-50/60" : "bg-white hover:bg-slate-50"
+      }`}
+    >
+      <Checkbox
+        id={item.id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+        aria-label={`Mark ${item.title} follow-up ${checked ? "not done" : "done"}`}
+        className="size-[18px] rounded-md data-[state=checked]:border-emerald-600 data-[state=checked]:bg-emerald-600"
+      />
+      <label htmlFor={item.id} className="min-w-0 cursor-pointer">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span
+            className={`truncate text-xs font-bold ${
+              checked ? "text-slate-500 line-through" : "text-slate-900"
+            }`}
+          >
+            {item.title}
+          </span>
+          {item.overdue && !checked && (
+            <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-rose-700">
+              30+ days
+            </span>
+          )}
+          {checked && (
+            <span className="shrink-0 text-[9px] font-semibold text-emerald-700">Followed up</span>
+          )}
+        </span>
+        <span className="mt-0.5 block truncate text-[10px] text-slate-500">{item.detail}</span>
+      </label>
+      <span className="whitespace-nowrap text-right text-[10px] font-semibold tabular-nums text-slate-800">
+        {formatMoney(item.amount, currency)}
+      </span>
+    </li>
   );
 }

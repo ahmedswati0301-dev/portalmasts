@@ -124,11 +124,10 @@ export type {
   PurchaseOrderStore,
 } from "./types";
 
-const legacyGrnInvoiceTrackerStorage: Pick<CollectionStore<GrnInvoiceRecord>, "list"> =
-  createLocalCollection<GrnInvoiceRecord>(
-    "ds.grn-invoice-tracker",
-    seedGrnInvoiceTracker,
-  );
+const legacyGrnInvoiceTrackerStorage: Pick<
+  CollectionStore<GrnInvoiceRecord>,
+  "list"
+> = createLocalCollection<GrnInvoiceRecord>("ds.grn-invoice-tracker", seedGrnInvoiceTracker);
 
 /**
  * The one place that decides where each kind of record lives.
@@ -178,6 +177,7 @@ export const storage: {
   preferences: createLocalSingleton<AppPreferences>("ds.preferences", {
     theme: "light",
     recentSearches: [],
+    dailyFollowUpChecklists: {},
   }),
   drafts: createLocalCollection<DocumentDraft>("ds.document-drafts"),
   versions: createLocalCollection<DocumentVersion>("ds.document-versions"),
