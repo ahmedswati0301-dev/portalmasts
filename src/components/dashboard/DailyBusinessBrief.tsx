@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,7 +23,10 @@ import {
   useSettings,
 } from "@/hooks/use-data";
 import { formatLongDate, formatMoney, todayIso } from "@/services/calc";
-import { getDailyBusinessFollowUps } from "@/services/daily-business-brief";
+import {
+  getDailyBusinessFollowUps,
+  millisecondsUntilNextLocalMidnight,
+} from "@/services/daily-business-brief";
 
 type FollowUpItem = {
   id: string;
@@ -37,9 +40,11 @@ type FollowUpItem = {
 export function DailyBusinessBrief({ userId }: { userId: string }) {
   const [minimized, setMinimized] = useState(false);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
-  const today = todayIso();
+  const [today, setToday] = useState(() => todayIso());
   const grnQuery = useGrnInvoiceTracker();
   const invoicesQuery = useProfitLossRecords();
+  const refetchGrn = grnQuery.refetch;
+  const refetchInvoices = invoicesQuery.refetch;
   const preferences = useAppPreferences();
   const savePreferences = useSaveAppPreferences();
   const settings = useSettings();
@@ -47,6 +52,13 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
   const { pendingGrn, pendingPayments, pendingPaymentValue, overduePayments } =
     getDailyBusinessFollowUps(grnQuery.data ?? [], invoicesQuery.data ?? [], today);
   const currency = settings.data?.currency ?? "AED";
+
+  const refreshForNewDay = useCallback(() => {
+    const currentDay = todayIso();
+    if (currentDay === today) return;
+    setToday(currentDay);
+    void Promise.all([refetchGrn(), refetchInvoices()]);
+  }, [refetchGrn, refetchInvoices, today]);
 
   const items = useMemo<FollowUpItem[]>(
     () => [
@@ -96,6 +108,20 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
     }
     setCompletedIds(savedChecklist.completedIds);
   }, [savedChecklist, today]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(refreshForNewDay, millisecondsUntilNextLocalMidnight());
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") refreshForNewDay();
+    };
+    window.addEventListener("focus", refreshForNewDay);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", refreshForNewDay);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [refreshForNewDay]);
 
   const markFollowUp = (id: string, checked: boolean) => {
     if (!preferences.data) {

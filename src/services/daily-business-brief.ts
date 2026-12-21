@@ -2,6 +2,12 @@ import { classifyProfitLossPaymentCategory } from "@/services/profitLossRecords"
 import { currentGrnInvoiceStage } from "@/services/grn-invoice-tracker";
 import type { GrnInvoiceRecord, ProfitLossRecord } from "@/types";
 
+export function millisecondsUntilNextLocalMidnight(now = new Date()) {
+  const nextMidnight = new Date(now);
+  nextMidnight.setHours(24, 0, 0, 50);
+  return Math.max(50, nextMidnight.getTime() - now.getTime());
+}
+
 function oldestFirst(a: string, b: string) {
   const aTime = Date.parse(a);
   const bTime = Date.parse(b);

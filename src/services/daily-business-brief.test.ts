@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { getDailyBusinessFollowUps } from "./daily-business-brief";
+import {
+  getDailyBusinessFollowUps,
+  millisecondsUntilNextLocalMidnight,
+} from "./daily-business-brief";
 import type { GrnInvoiceRecord, ProfitLossRecord } from "@/types";
 
 function grnRecord(overrides: Partial<GrnInvoiceRecord> = {}): GrnInvoiceRecord {
@@ -76,5 +79,13 @@ describe("getDailyBusinessFollowUps", () => {
     expect(result.pendingPayments.map((record) => record.id)).toEqual(["overdue", "processing"]);
     expect(result.pendingPaymentValue).toBe(750);
     expect(result.overduePayments.map((record) => record.id)).toEqual(["overdue"]);
+  });
+});
+
+describe("millisecondsUntilNextLocalMidnight", () => {
+  it("schedules the refresh just after the next local midnight", () => {
+    const now = new Date(2026, 11, 21, 23, 59, 59, 900);
+
+    expect(millisecondsUntilNextLocalMidnight(now)).toBe(150);
   });
 });
