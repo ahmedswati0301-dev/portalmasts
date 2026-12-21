@@ -151,10 +151,10 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
               id="daily-follow-up-title"
               className="mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl"
             >
-              {greetingForHour(new Date().getHours())} — aaj ke follow-ups
+              {greetingForHour(new Date().getHours())} — today's follow-ups
             </h2>
             <p className="mt-1 text-xs text-blue-100/85">
-              GRN updates aur customer payment collection.
+              Review pending GRNs and customer payments.
             </p>
           </div>
           <Button
