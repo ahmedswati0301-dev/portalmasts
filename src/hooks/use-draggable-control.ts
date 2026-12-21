@@ -1,0 +1,142 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
+import { toast } from "sonner";
+import { useAppPreferences, useSaveAppPreferences } from "@/hooks/use-data";
+
+type FloatingControlName = "followUps" | "assistant";
+
+interface ActiveDrag {
+  pointerId: number;
+  startY: number;
+  startOffset: number;
+  minOffset: number;
+  maxOffset: number;
+  currentOffset: number;
+  moved: boolean;
+}
+
+export function useDraggableControl(userId: string, control: FloatingControlName) {
+  const preferences = useAppPreferences();
+  const { mutate: savePreferences, isPending: saving } = useSaveAppPreferences();
+  const savedOffset = preferences.data?.floatingControlOffsets?.[userId]?.[control] ?? 0;
+  const [offset, setOffset] = useState(savedOffset);
+  const activeDrag = useRef<ActiveDrag | null>(null);
+  const suppressClick = useRef(false);
+
+  useEffect(() => {
+    setOffset(savedOffset);
+  }, [savedOffset]);
+
+  const onPointerDown = useCallback(
+    (event: PointerEvent<HTMLElement>) => {
+      const target = event.target;
+      if (
+        (target instanceof Element && target.closest("button, a, input, [role='button']")) ||
+        !preferences.data ||
+        saving ||
+        !event.isPrimary ||
+        (event.pointerType === "mouse" && event.button !== 0)
+      ) {
+        return;
+      }
+
+      const boundsElement = event.currentTarget.closest<HTMLElement>("[data-floating-control]");
+      const bounds = (boundsElement ?? event.currentTarget).getBoundingClientRect();
+      const roomAbove = Math.max(0, bounds.top - 8);
+      const roomBelow = Math.max(0, window.innerHeight - bounds.bottom - 8);
+      activeDrag.current = {
+        pointerId: event.pointerId,
+        startY: event.clientY,
+        startOffset: offset,
+        minOffset: offset - roomBelow,
+        maxOffset: offset + roomAbove,
+        currentOffset: offset,
+        moved: false,
+      };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    },
+    [offset, preferences.data, saving],
+  );
+
+  const onPointerMove = useCallback((event: PointerEvent<HTMLElement>) => {
+    const drag = activeDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    const deltaY = event.clientY - drag.startY;
+    if (Math.abs(deltaY) < 4 && !drag.moved) return;
+
+    drag.moved = true;
+    drag.currentOffset = Math.min(
+      drag.maxOffset,
+      Math.max(drag.minOffset, drag.startOffset - deltaY),
+    );
+    setOffset(drag.currentOffset);
+    event.preventDefault();
+  }, []);
+
+  const onPointerUp = useCallback(
+    (event: PointerEvent<HTMLElement>) => {
+      const drag = activeDrag.current;
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      activeDrag.current = null;
+      if (!drag.moved) return;
+
+      suppressClick.current = true;
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      }, 0);
+
+      if (!preferences.data) {
+        setOffset(savedOffset);
+        toast.error("Could not save the floating button position.");
+        return;
+      }
+
+      const userOffsets = preferences.data.floatingControlOffsets?.[userId] ?? {
+        followUps: 0,
+        assistant: 0,
+      };
+      savePreferences(
+        {
+          ...preferences.data,
+          floatingControlOffsets: {
+            ...preferences.data.floatingControlOffsets,
+            [userId]: { ...userOffsets, [control]: drag.currentOffset },
+          },
+        },
+        {
+          onError: (error) => {
+            setOffset(savedOffset);
+            toast.error(error.message || "Could not save the floating button position.");
+          },
+        },
+      );
+    },
+    [control, preferences.data, savePreferences, savedOffset, userId],
+  );
+
+  const onClickCapture = useCallback((event: MouseEvent<HTMLElement>) => {
+    if (!suppressClick.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick.current = false;
+  }, []);
+
+  return {
+    offset,
+    style: { transform: offset ? `translateY(${-offset}px)` : undefined },
+    handlers: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel: onPointerUp,
+      onClickCapture,
+    },
+  };
+}

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bot, LoaderCircle, Send, Sparkles } from "lucide-react";
+import { ArrowUpRight, Bot, GripVertical, LoaderCircle, Send, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import {
   type PortalAssistantReply,
 } from "@/services/portal-assistant";
 import { toast } from "sonner";
+import { useDraggableControl } from "@/hooks/use-draggable-control";
 
 type ChatMessage =
   | { role: "assistant"; content: string; actions: PortalAssistantReply["actions"] }
@@ -34,6 +35,7 @@ const SUGGESTED_QUESTIONS = [
 
 export function PortalAssistant() {
   const { session } = useAuth();
+  const controlDrag = useDraggableControl(session?.user.id ?? "", "assistant");
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -164,11 +166,16 @@ export function PortalAssistant() {
       <DialogTrigger asChild>
         <Button
           type="button"
-          className="fixed bottom-12 right-5 z-30 h-12 rounded-full px-5 shadow-lg"
+          {...controlDrag.handlers}
+          style={controlDrag.style}
+          data-floating-control="assistant"
+          title="Drag vertically to reposition"
+          className="fixed bottom-12 right-5 z-30 h-12 touch-none cursor-grab rounded-full px-5 shadow-lg active:cursor-grabbing"
           aria-label="Open Portal Assistant"
         >
           <Sparkles />
           <span>Ask Assistant</span>
+          <GripVertical className="size-3.5 text-white/60" aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">

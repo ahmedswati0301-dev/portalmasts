@@ -210,6 +210,13 @@ export interface AppPreferences {
       completedIds: string[];
     }
   >;
+  floatingControlOffsets?: Record<
+    string,
+    {
+      followUps: number;
+      assistant: number;
+    }
+  >;
 }
 
 export type ProfileDesignation =
