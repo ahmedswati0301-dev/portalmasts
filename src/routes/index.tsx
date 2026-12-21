@@ -27,6 +27,7 @@ import {
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { EmptyState, Field, SectionCard } from "@/components/common/ui";
+import { DailyBusinessBrief } from "@/components/dashboard/DailyBusinessBrief";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,6 +52,7 @@ import {
   useActivity,
   useAllDocuments,
   useFinancials,
+  useGrnInvoiceTracker,
   useProfitLossRecords,
   useRemoveSupplier,
   useSaveSupplier,
@@ -100,13 +102,15 @@ function DashboardMetricCard({
   caption,
   icon: Icon,
   to,
+  search,
   accent = "orange",
 }: {
   label: string;
   value: string;
   caption: string;
   icon: LucideIcon;
-  to: "/quotation" | "/delivery-note" | "/tax-invoice";
+  to: "/quotation" | "/delivery-note" | "/tax-invoice" | "/history";
+  search?: { type: "tax_invoice" };
   accent?: "orange" | "blue" | "teal" | "violet" | "green" | "red";
 }) {
   const palettes = {
@@ -136,10 +140,11 @@ function DashboardMetricCard({
     },
   } as const;
   const palette = palettes[accent];
+  const linkProps = to === "/history" && search ? { to, search } : { to };
 
   return (
     <Link
-      to={to}
+      {...linkProps}
       aria-label={`${label}: ${value}. View details`}
       className={`group relative block min-h-[148px] overflow-hidden rounded-xl border border-white/25 bg-gradient-to-br ${palette.surface} text-white shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
     >
@@ -583,6 +588,7 @@ function getPaymentAgeDetail(
 function Dashboard() {
   const documents = useAllDocuments();
   const profitLossRecords = useProfitLossRecords();
+  const grnInvoiceTracker = useGrnInvoiceTracker();
   const financials = useFinancials();
   const activity = useActivity();
   const settings = useSettings();
@@ -716,6 +722,19 @@ function Dashboard() {
         </p>
       )}
 
+      <DailyBusinessBrief
+        grnRecords={grnInvoiceTracker.data ?? []}
+        grnLoading={grnInvoiceTracker.isPending}
+        grnError={grnInvoiceTracker.error}
+        onRetryGrn={() => void grnInvoiceTracker.refetch()}
+        invoices={records}
+        invoicesLoading={profitLossRecords.isPending}
+        invoicesError={profitLossRecords.error}
+        onRetryInvoices={() => void profitLossRecords.refetch()}
+        currency={currency}
+        today={today}
+      />
+
       <div className="grid gap-3 sm:grid-cols-3">
         <DashboardMetricCard
           label="Total quotations"
@@ -738,7 +757,8 @@ function Dashboard() {
           value={profitLossRecords.data === undefined ? "—" : String(profitLossRecords.data.length)}
           caption="Saved P&L invoice records"
           icon={Receipt}
-          to="/tax-invoice"
+          to="/history"
+          search={{ type: "tax_invoice" }}
           accent="teal"
         />
       </div>

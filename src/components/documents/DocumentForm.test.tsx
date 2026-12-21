@@ -66,3 +66,69 @@ describe("DocumentForm page settings", () => {
     expect(onFitOnePageChange).toHaveBeenCalledWith(true);
   });
 });
+
+describe("quotation item margin", () => {
+  it("adds the percentage only to selected item unit prices", () => {
+    const doc = createBlankDocument("quotation", settings, []);
+    doc.items = [
+      { id: "item-1", code: "", description: "Selected", qty: 1, uom: "Nos", unitPrice: 100 },
+      { id: "item-2", code: "", description: "Unselected", qty: 1, uom: "Nos", unitPrice: 50 },
+    ];
+    const onChange = vi.fn();
+
+    render(
+      <DocumentForm
+        doc={doc}
+        isSaved={false}
+        fitOnePage={false}
+        template="default"
+        onChange={onChange}
+        onFitOnePageChange={vi.fn()}
+        onTemplateChange={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Margin %"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select item 1 for margin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply margin to selected" }));
+
+    expect(onChange).toHaveBeenCalledWith({
+      items: [
+        expect.objectContaining({ id: "item-1", unitPrice: 110 }),
+        expect.objectContaining({ id: "item-2", unitPrice: 50 }),
+      ],
+    });
+  });
+
+  it("applies the percentage to all items when all are selected", () => {
+    const doc = createBlankDocument("quotation", settings, []);
+    doc.items = [
+      { id: "item-1", code: "", description: "First", qty: 1, uom: "Nos", unitPrice: 100 },
+      { id: "item-2", code: "", description: "Second", qty: 1, uom: "Nos", unitPrice: 50 },
+    ];
+    const onChange = vi.fn();
+
+    render(
+      <DocumentForm
+        doc={doc}
+        isSaved={false}
+        fitOnePage={false}
+        template="default"
+        onChange={onChange}
+        onFitOnePageChange={vi.fn()}
+        onTemplateChange={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Margin %"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all items for margin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply margin to selected" }));
+
+    expect(onChange).toHaveBeenCalledWith({
+      items: [
+        expect.objectContaining({ id: "item-1", unitPrice: 110 }),
+        expect.objectContaining({ id: "item-2", unitPrice: 55 }),
+      ],
+    });
+  });
+});

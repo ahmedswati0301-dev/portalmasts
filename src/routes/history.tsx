@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Copy, Download, History, Loader2, Pencil, RotateCcw, Trash2 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, Field, PageTitle, SectionCard } from "@/components/common/ui";
 import { HiddenPdfRenderer } from "@/components/documents/HiddenPdfRenderer";
@@ -41,16 +41,18 @@ import {
   useSaveDocumentDraft,
   useSettings,
 } from "@/hooks/use-data";
-import {
-  documentTotals,
-  formatLongDate,
-  formatMoney,
-  todayIso,
-} from "@/services/calc";
+import { documentTotals, formatLongDate, formatMoney, todayIso } from "@/services/calc";
 import { nextDocumentNumber } from "@/services/document-numbering";
-import { DOC_LABELS, DOC_ROUTES, DOC_TYPES, type DocumentRecord } from "@/types";
+import { DOC_LABELS, DOC_ROUTES, DOC_TYPES, type DocType, type DocumentRecord } from "@/types";
 
 export const Route = createFileRoute("/history")({
+  validateSearch: (search: Record<string, unknown>): { type?: DocType } => {
+    const type = search["type"];
+    if (type === "quotation" || type === "delivery_note" || type === "tax_invoice") {
+      return { type };
+    }
+    return {};
+  },
   head: () => ({
     meta: [
       { title: "Document History — Document Studio" },
@@ -72,6 +74,7 @@ export const Route = createFileRoute("/history")({
 });
 
 function HistoryPage() {
+  const { type: requestedType } = Route.useSearch();
   const navigate = useNavigate();
   const documents = useAllDocuments();
   const drafts = useDocumentDrafts();
@@ -82,7 +85,7 @@ function HistoryPage() {
   const legacyInvoices = useLegacyTaxInvoices();
   const importLegacy = useImportLegacyTaxInvoices();
   const [query, setQuery] = useState("");
-  const [type, setType] = useState("all");
+  const [type, setType] = useState(requestedType ?? "all");
   const [invoiceStatus, setInvoiceStatus] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -94,6 +97,10 @@ function HistoryPage() {
   const [restoreVersionId, setRestoreVersionId] = useState<string | null>(null);
   const versions = useDocumentVersions(versionDocument?.id);
   const selectedVersion = versions.data?.find((version) => version.id === selectedVersionId);
+
+  useEffect(() => {
+    setType(requestedType ?? "all");
+  }, [requestedType]);
 
   const q = query.trim().toLowerCase();
   const rows = (documents.data ?? []).filter(

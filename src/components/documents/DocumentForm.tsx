@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -22,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { documentTotals, formatMoney, formatNumber, lineAmount } from "@/services/calc";
+import { documentTotals, formatMoney, formatNumber, lineAmount, round2 } from "@/services/calc";
 import type { DocumentTemplateStyle } from "./templates/parts";
 import {
   documentNumberPrefix,
@@ -75,6 +76,8 @@ export function DocumentForm({
   onManualSerialChange,
 }: Props) {
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [marginPercent, setMarginPercent] = useState("");
+  const [marginItemIds, setMarginItemIds] = useState<Set<string>>(() => new Set());
   const [serialDraft, setSerialDraft] = useState(() => {
     const serial = documentSerial(doc.number);
     return serial === null ? "" : String(serial).padStart(5, "0");
@@ -99,6 +102,25 @@ export function DocumentForm({
     onChange({ customer: { ...doc.customer, ...patch } });
   const setItem = (id: string, patch: Partial<LineItem>) =>
     onChange({ items: doc.items.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
+  const applyMargin = () => {
+    const percent = Number(marginPercent);
+    if (!marginPercent.trim() || !Number.isFinite(percent) || percent < 0) {
+      toast.error("Enter a valid margin percentage of 0 or more.");
+      return;
+    }
+    if (marginItemIds.size === 0) {
+      toast.error("Select at least one item to apply the margin.");
+      return;
+    }
+    onChange({
+      items: doc.items.map((item) =>
+        marginItemIds.has(item.id)
+          ? { ...item, unitPrice: round2(item.unitPrice * (1 + percent / 100)) }
+          : item,
+      ),
+    });
+    toast.success(`Margin applied to ${marginItemIds.size} item(s).`);
+  };
   const currentSerial = documentSerial(doc.number);
   const numberMatchesDate = isDocumentNumberForDate(doc.type, doc.date, doc.number);
 
@@ -106,6 +128,11 @@ export function DocumentForm({
     const serial = documentSerial(doc.number);
     setSerialDraft(serial === null ? "" : String(serial).padStart(5, "0"));
   }, [doc.id, doc.updatedAt]);
+
+  useEffect(() => {
+    setMarginPercent("");
+    setMarginItemIds(new Set());
+  }, [doc.id, doc.type]);
 
   const changeSerial = (value: string) => {
     const digits = value.replace(/\D/g, "").slice(0, 5);
@@ -375,6 +402,55 @@ export function DocumentForm({
           </Button>
         }
       >
+        {doc.type === "quotation" && (
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-4 rounded-md border border-border bg-muted/40 p-3.5">
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-navy">Quotation item margin</p>
+              <p className="text-xs text-muted-foreground">
+                Add a percentage to the current unit price of selected items.
+              </p>
+              <label className="inline-flex items-center gap-2 text-sm">
+                <Checkbox
+                  aria-label="Select all items for margin"
+                  checked={
+                    doc.items.length > 0 && doc.items.every((item) => marginItemIds.has(item.id))
+                      ? true
+                      : doc.items.some((item) => marginItemIds.has(item.id))
+                        ? "indeterminate"
+                        : false
+                  }
+                  onCheckedChange={(checked) =>
+                    setMarginItemIds(
+                      checked ? new Set(doc.items.map((item) => item.id)) : new Set(),
+                    )
+                  }
+                />
+                Select all items
+              </label>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="Margin %" htmlFor="quotation-margin-percent">
+                <Input
+                  id="quotation-margin-percent"
+                  className="w-32 bg-card"
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={marginPercent}
+                  onChange={(event) => setMarginPercent(event.target.value)}
+                />
+              </Field>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={marginItemIds.size === 0}
+                onClick={applyMargin}
+              >
+                Apply margin to selected
+              </Button>
+            </div>
+          </div>
+        )}
         <div className="space-y-4">
           {doc.items.map((item, index) => (
             <fieldset
@@ -386,16 +462,42 @@ export function DocumentForm({
                 <legend className="font-display text-sm font-semibold uppercase text-navy">
                   Item {index + 1}
                 </legend>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-destructive hover:text-destructive"
-                  disabled={doc.items.length === 1}
-                  onClick={() => onChange({ items: doc.items.filter((i) => i.id !== item.id) })}
-                >
-                  <Trash2 /> Remove
-                </Button>
+                <div className="flex items-center gap-2">
+                  {doc.type === "quotation" && (
+                    <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Checkbox
+                        aria-label={`Select item ${index + 1} for margin`}
+                        checked={marginItemIds.has(item.id)}
+                        onCheckedChange={(checked) =>
+                          setMarginItemIds((selected) => {
+                            const next = new Set(selected);
+                            if (checked) next.add(item.id);
+                            else next.delete(item.id);
+                            return next;
+                          })
+                        }
+                      />
+                      Apply margin
+                    </label>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-destructive hover:text-destructive"
+                    disabled={doc.items.length === 1}
+                    onClick={() => {
+                      setMarginItemIds((selected) => {
+                        const next = new Set(selected);
+                        next.delete(item.id);
+                        return next;
+                      });
+                      onChange({ items: doc.items.filter((i) => i.id !== item.id) });
+                    }}
+                  >
+                    <Trash2 /> Remove
+                  </Button>
+                </div>
               </div>
               <Field label="Description" htmlFor={`item-desc-${item.id}`}>
                 <Textarea
