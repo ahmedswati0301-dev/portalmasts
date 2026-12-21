@@ -78,6 +78,7 @@ Daily Tasks are stored in the standalone Supabase project. Spreadsheet edits are
 ## Productivity and reporting
 
 - Use **Ctrl+K** for global document search, **Ctrl+N** to start a document, **Ctrl+S** to save, and **Ctrl+P** to open the PDF workflow. The keyboard icon in the header lists shortcuts.
+- From a quotation, delivery note, or tax invoice, use the **Create …** actions to make a separate document of either other type. Customer, items, PO/reference, payment terms, VAT, currency, and notes are copied where applicable; the source stays unchanged. The new document opens for review with a new number and current date. Converted tax invoices start as drafts and are not saved or finalized until the user clicks **Save**.
 - Theme preference, search recents, temporary form drafts, notifications, and quotation / delivery-note version history are stored through the browser storage service.
 - Autosave only keeps a local recovery copy. It never submits or finalizes an invoice; invoice records are written to Supabase only through the explicit Save action.
 - Financial Reports and financial Excel/PDF exports are calculated from finalized Supabase invoices and invoice items. Draft and cancelled invoices are excluded. Invoice-register exports omit internal costs; cost data is limited to internal profitability and cost-versus-revenue reports.

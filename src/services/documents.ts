@@ -71,6 +71,36 @@ export function createBlankDocument(
   };
 }
 
+export function copyDocumentToType(
+  source: DocumentRecord,
+  targetType: DocType,
+  settings: CompanySettings,
+  existingNumbers: string[],
+): DocumentRecord {
+  if (source.type === targetType) {
+    throw new Error("Choose a different document type.");
+  }
+  const target = createBlankDocument(targetType, settings, existingNumbers);
+  const items = source.items.map((item) => ({ ...item, id: newId() }));
+  return {
+    ...target,
+    poNumber: source.poNumber,
+    reference: source.reference,
+    paymentTerms: source.paymentTerms,
+    customer: { ...source.customer },
+    deliveryLocation: source.deliveryLocation,
+    items,
+    vatPercent: source.vatPercent,
+    currency: source.currency,
+    notes: source.notes,
+    costBeforeVat:
+      targetType === "tax_invoice"
+        ? items.reduce((total, item) => total + item.qty * (item.unitCost ?? 0), 0)
+        : 0,
+    status: targetType === "tax_invoice" ? "draft" : target.status,
+  };
+}
+
 async function logActivity(message: string) {
   await storage.activity.upsert({ id: newId(), at: new Date().toISOString(), message });
   const all = await storage.activity.list();
@@ -93,9 +123,7 @@ export async function saveDocument(
   const previous = all.find((d) => d.id === doc.id);
   const isNew = !previous;
   const now = new Date().toISOString();
-  if (
-    isDocumentNumberForDate(doc.type, doc.date, number)
-  ) {
+  if (isDocumentNumberForDate(doc.type, doc.date, number)) {
     const serial = documentSerial(number);
     if (serial === null) throw new Error("The document serial is invalid.");
     number = await reserveDocumentNumber({
@@ -106,8 +134,12 @@ export async function saveDocument(
       p_manual_serial: options.manualSerial ?? false,
       p_is_existing: options.isExisting ?? Boolean(previous),
     });
-    if (all.some((d) => d.id !== doc.id && d.number.trim().toLowerCase() === number.toLowerCase())) {
-      throw new Error(`${number} is already used by another ${DOC_LABELS[doc.type].toLowerCase()}.`);
+    if (
+      all.some((d) => d.id !== doc.id && d.number.trim().toLowerCase() === number.toLowerCase())
+    ) {
+      throw new Error(
+        `${number} is already used by another ${DOC_LABELS[doc.type].toLowerCase()}.`,
+      );
     }
   }
   const saved: DocumentRecord = {

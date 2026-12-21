@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DocumentRecord } from "@/types";
 import { DocumentStudio } from "./DocumentStudio";
@@ -11,21 +11,33 @@ const mocks = vi.hoisted(() => ({
     isFetching: false,
     refetch: vi.fn(async () => ({ data: [] })),
   },
+  allDocuments: {
+    data: [] as DocumentRecord[] | undefined,
+    isError: false,
+    isFetching: false,
+  },
+  navigate: vi.fn(async () => undefined),
   saveDocument: vi.fn(),
   saveSettings: vi.fn(),
+  saveDraft: vi.fn(),
+  saveDraftAsync: vi.fn(async () => undefined),
   drafts: {
     data: [],
     refetch: vi.fn(async () => ({ data: [] })),
   },
 }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("@/hooks/use-data", () => ({
+  useAllDocuments: () => mocks.allDocuments,
   useDocumentDrafts: () => mocks.drafts,
   useDocuments: () => mocks.documents,
   useRemoveDocumentDraft: () => ({ mutate: vi.fn() }),
   useSaveDocument: () => ({ mutate: mocks.saveDocument, isPending: false }),
-  useSaveDocumentDraft: () => ({ mutate: vi.fn() }),
+  useSaveDocumentDraft: () => ({
+    mutate: mocks.saveDraft,
+    mutateAsync: mocks.saveDraftAsync,
+  }),
   useSaveSettings: () => ({ mutate: mocks.saveSettings }),
   useSettings: () => ({
     data: {
@@ -85,8 +97,14 @@ vi.mock("./ExtractionDialog", () => ({ ExtractionDialog: () => null }));
 afterEach(() => {
   mocks.documents.data = undefined;
   mocks.documents.isError = true;
+  mocks.allDocuments.data = [];
+  mocks.allDocuments.isError = false;
+  mocks.allDocuments.isFetching = false;
+  mocks.navigate.mockReset();
   mocks.saveDocument.mockReset();
   mocks.saveSettings.mockReset();
+  mocks.saveDraft.mockReset();
+  mocks.saveDraftAsync.mockReset().mockResolvedValue(undefined);
 });
 
 describe("DocumentStudio", () => {
@@ -138,5 +156,38 @@ describe("DocumentStudio", () => {
       expect.objectContaining({ documentTemplate: "premium-corporate" }),
       expect.objectContaining({ onError: expect.any(Function) }),
     );
+  });
+
+  it("creates a separate target draft from the current document and opens it", async () => {
+    mocks.documents.data = [];
+    mocks.documents.isError = false;
+    mocks.allDocuments.data = [];
+
+    render(<DocumentStudio type="quotation" id={undefined} />);
+
+    fireEvent.change(await screen.findByRole("textbox", { name: "Customer name" }), {
+      target: { value: "Customer LLC" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Item description" }), {
+      target: { value: "Widget" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Create Delivery Note" }));
+
+    await waitFor(() => {
+      expect(mocks.navigate).toHaveBeenCalledWith(
+        expect.objectContaining({ to: "/delivery-note", search: { id: expect.any(String) } }),
+      );
+    });
+    expect(mocks.saveDraftAsync).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        type: "delivery_note",
+        document: expect.objectContaining({
+          customer: expect.objectContaining({ name: "Customer LLC" }),
+          items: [expect.objectContaining({ description: "Widget" })],
+        }),
+      }),
+    );
+    expect(mocks.saveDocument).not.toHaveBeenCalled();
   });
 });

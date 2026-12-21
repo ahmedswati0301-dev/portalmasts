@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
+  ArrowRightLeft,
   CircleCheck,
   CircleDashed,
   FileJson,
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   useDocumentDrafts,
+  useAllDocuments,
   useDocuments,
   useRemoveDocumentDraft,
   useSaveDocument,
@@ -42,7 +44,7 @@ import {
   useSaveSettings,
   useSettings,
 } from "@/hooks/use-data";
-import { createBlankDocument } from "@/services/documents";
+import { copyDocumentToType, createBlankDocument } from "@/services/documents";
 import { updateDocumentNumberDate } from "@/services/document-numbering";
 import { jsonTemplate, mapJsonToDocument } from "@/services/json-import";
 import {
@@ -51,7 +53,7 @@ import {
 } from "@/services/purchaseOrders";
 import type { PurchaseOrderData } from "@/types";
 import { downloadBlob, pdfFileName, renderDocumentPdf } from "@/services/pdf/generate";
-import { DOC_LABELS, DOC_ROUTES, type DocType, type DocumentRecord } from "@/types";
+import { DOC_LABELS, DOC_ROUTES, DOC_TYPES, type DocType, type DocumentRecord } from "@/types";
 import { DocumentForm } from "./DocumentForm";
 import { EmailDialog } from "./EmailDialog";
 import { ExistingDataDialog } from "./ExistingDataDialog";
@@ -64,10 +66,11 @@ const ICONS = { quotation: FileText, delivery_note: Truck, tax_invoice: Receipt 
 export function DocumentStudio({ type, id }: { type: DocType; id: string | undefined }) {
   const settings = useSettings();
   const documents = useDocuments(type);
+  const allDocuments = useAllDocuments();
   const drafts = useDocumentDrafts();
   const saveMutation = useSaveDocument();
   const saveSettings = useSaveSettings();
-  const { mutate: saveDraftMutation } = useSaveDocumentDraft();
+  const saveDraftMutation = useSaveDocumentDraft();
   const removeDraft = useRemoveDocumentDraft();
   const navigate = useNavigate();
   const pageRef = useRef<HTMLDivElement>(null);
@@ -85,6 +88,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const [emailOpen, setEmailOpen] = useState(false);
   const [existingOpen, setExistingOpen] = useState(false);
   const [confirmNewOpen, setConfirmNewOpen] = useState(false);
+  const [convertingTo, setConvertingTo] = useState<DocType | null>(null);
   const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const saveAction = useRef<() => void>(() => undefined);
   const printAction = useRef<() => void>(() => undefined);
@@ -191,7 +195,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const persistDraft = useCallback(
     (current: DocumentRecord) => {
       setAutosaveStatus("saving");
-      saveDraftMutation(
+      saveDraftMutation.mutate(
         {
           id: current.id,
           type: current.type,
@@ -332,6 +336,67 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     setAutosaveStatus("idle");
     setLoadedFor("new");
     void navigate({ to: DOC_ROUTES[type], search: {} });
+  };
+
+  const createFromCurrentDocument = async (targetType: DocType) => {
+    if (!doc || !settings.data || convertingTo) return;
+    const targetDocuments = allDocuments.data?.filter((candidate) => candidate.type === targetType);
+    const temporaryInvoiceNumber =
+      targetType === "tax_invoice" && !targetDocuments && allDocuments.isError;
+    if (!targetDocuments && !temporaryInvoiceNumber) {
+      toast.error(
+        allDocuments.isError
+          ? "Saved documents could not be loaded. Please try again."
+          : "Please wait for saved documents to finish loading.",
+      );
+      return;
+    }
+
+    const existingNumbers = [
+      ...(targetDocuments ?? []).map((candidate) => candidate.number),
+      ...(drafts.data ?? [])
+        .filter((draft) => draft.type === targetType)
+        .map((draft) => draft.document.number),
+    ];
+    const converted = copyDocumentToType(doc, targetType, settings.data, existingNumbers);
+    setConvertingTo(targetType);
+
+    try {
+      const timestamp = new Date().toISOString();
+      if (dirty) {
+        await saveDraftMutation.mutateAsync({
+          id: doc.id,
+          type: doc.type,
+          document: doc,
+          updatedAt: timestamp,
+        });
+      }
+      await saveDraftMutation.mutateAsync({
+        id: converted.id,
+        type: targetType,
+        document: converted,
+        updatedAt: timestamp,
+      });
+
+      if (temporaryInvoiceNumber) {
+        toast.warning(
+          "A local invoice draft is ready, but invoice storage is unavailable. You can review it; saving will be available when storage is restored.",
+        );
+      } else {
+        toast.success(
+          `New ${DOC_LABELS[targetType]} prepared. Review it and click Save; the original document is unchanged.`,
+        );
+      }
+      await navigate({ to: DOC_ROUTES[targetType], search: { id: converted.id } });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? `Could not prepare the new ${DOC_LABELS[targetType].toLowerCase()}: ${error.message}`
+          : `Could not prepare the new ${DOC_LABELS[targetType].toLowerCase()}.`,
+      );
+    } finally {
+      setConvertingTo(null);
+    }
   };
 
   const save = () => {
@@ -485,6 +550,24 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
           <Button type="button" onClick={startNew}>
             <FilePlus2 /> New
           </Button>
+          {DOC_TYPES.filter((targetType) => targetType !== type).map((targetType) => (
+            <Button
+              key={targetType}
+              type="button"
+              variant="outline"
+              disabled={!!convertingTo || (allDocuments.isFetching && !allDocuments.data)}
+              onClick={() => void createFromCurrentDocument(targetType)}
+            >
+              {convertingTo === targetType ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <ArrowRightLeft />
+              )}
+              {convertingTo === targetType
+                ? `Preparing ${DOC_LABELS[targetType]}…`
+                : `Create ${DOC_LABELS[targetType]}`}
+            </Button>
+          ))}
           <Button type="button" variant="outline" onClick={() => setEmailOpen(true)}>
             <Mail /> Send Email
           </Button>
