@@ -13,6 +13,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/auth-context";
 import {
+  getAssistantUnavailableReply,
+  getPortalAssistantAnswer,
   portalAssistantReplySchema,
   resolvePortalAssistantCommand,
   type PortalAssistantReply,
@@ -74,6 +76,17 @@ export function PortalAssistant() {
     }
 
     const nextMessages = [...messages, userMessage];
+    const knownAnswer = getPortalAssistantAnswer(content);
+    if (knownAnswer) {
+      setMessages([
+        ...nextMessages,
+        { role: "assistant", content: knownAnswer.answer, actions: knownAnswer.actions },
+      ]);
+      setInput("");
+      setError(null);
+      return;
+    }
+
     setMessages(nextMessages);
     setInput("");
     setError(null);
@@ -97,6 +110,14 @@ export function PortalAssistant() {
         throw new Error("Portal Assistant couldn't respond just now. Please try again.");
       }
       if (!response.ok) {
+        if (response.status === 503) {
+          const fallback = getAssistantUnavailableReply();
+          setMessages([
+            ...nextMessages,
+            { role: "assistant", content: fallback.answer, actions: fallback.actions },
+          ]);
+          return;
+        }
         const errorMessage =
           payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
         throw new Error(

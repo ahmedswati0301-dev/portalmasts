@@ -58,6 +58,137 @@ export const portalAssistantReplySchema = z.object({
 export type PortalAssistantRoute = (typeof PORTAL_ASSISTANT_PAGES)[number]["to"];
 export type PortalAssistantReply = z.infer<typeof portalAssistantReplySchema>;
 
+function makeReply(answer: string, label: string, to: PortalAssistantRoute): PortalAssistantReply {
+  return { answer, actions: [{ label, to }] };
+}
+
+export function getPortalAssistantAnswer(question: string): PortalAssistantReply | null {
+  const text = question
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const romanUrdu = /\b(kaise|kese|kesay|karun|karon|banaun|banau|banao|banaye|hy|hai|kya)\b/.test(
+    text,
+  );
+  const reply = (english: string, roman: string, label: string, to: PortalAssistantRoute) =>
+    makeReply(romanUrdu ? roman : english, label, to);
+  const includesAny = (...terms: string[]) => terms.some((term) => text.includes(term));
+
+  if (includesAny("invoice", "billing", "bill")) {
+    if (includesAny("pdf", "print", "download", "share")) {
+      return reply(
+        "To print or download a Tax Invoice PDF:\n1. Open Tax Invoices and select the invoice.\n2. Choose Print/PDF, or press Ctrl+P while the invoice is open.",
+        "Tax Invoice PDF banane ke liye:\n1. Tax Invoices khol kar invoice select karein.\n2. Print/PDF choose karein, ya invoice khula ho to Ctrl+P dabayein.",
+        "Open Tax Invoices",
+        "/tax-invoice",
+      );
+    }
+    if (includesAny("saved", "save", "stored", "cloud", "where", "find", "search", "history")) {
+      return reply(
+        "To find a saved invoice:\n1. Open Tax Invoices to view invoice records.\n2. Use Ctrl+K to search, or open Document History for previous document activity.",
+        "Saved invoice dhoondne ke liye:\n1. Tax Invoices khol kar apne invoices dekhein.\n2. Ctrl+K se search karein, ya purani activity ke liye Document History kholein.",
+        "Open Tax Invoices",
+        "/tax-invoice",
+      );
+    }
+    return reply(
+      "To create a Tax Invoice:\n1. Open Tax Invoices (or press Ctrl+N).\n2. Enter the customer and invoice details, then add the items.\n3. Click Save. Use Ctrl+P to open the print/PDF workflow.",
+      "Tax Invoice banane ke liye:\n1. Tax Invoices kholein, ya Ctrl+N dabayein.\n2. Customer aur invoice ki details bhar kar items add karein.\n3. Save dabayein. PDF/print ke liye Ctrl+P use karein.",
+      "Open Tax Invoices",
+      "/tax-invoice",
+    );
+  }
+
+  if (text.includes("quotation")) {
+    return reply(
+      "To create a quotation:\n1. Open Quotation (or press Ctrl+N).\n2. Enter customer details and add the quoted items.\n3. Save it, then use Ctrl+P for the PDF/print workflow.",
+      "Quotation banane ke liye:\n1. Quotation page kholein, ya Ctrl+N dabayein.\n2. Customer details bhar kar items add karein.\n3. Save karein; PDF/print ke liye Ctrl+P use karein.",
+      "Open Quotations",
+      "/quotation",
+    );
+  }
+
+  if (includesAny("delivery note", "delivery notes", "dispatch")) {
+    return reply(
+      "To create a Delivery Note:\n1. Open Delivery Note (or press Ctrl+N).\n2. Enter customer and delivery details, then add the delivered items.\n3. Save it and use Ctrl+P for PDF/printing.",
+      "Delivery Note banane ke liye:\n1. Delivery Note page kholein, ya Ctrl+N dabayein.\n2. Customer aur delivery details bhar kar items add karein.\n3. Save karein; PDF/print ke liye Ctrl+P use karein.",
+      "Open Delivery Notes",
+      "/delivery-note",
+    );
+  }
+
+  if (includesAny("daily task", "daily tasks", "task", "tasks", "spreadsheet")) {
+    return reply(
+      "To update Daily Tasks:\n1. Open Daily Tasks and edit the task or spreadsheet rows.\n2. Click Save changes to store your edits.",
+      "Daily Tasks update karne ke liye:\n1. Daily Tasks khol kar task ya spreadsheet edit karein.\n2. Changes save karne ke liye Save changes dabayein.",
+      "Open Daily Tasks",
+      "/daily-tasks",
+    );
+  }
+
+  if (
+    includesAny(
+      "profit and loss",
+      "profit loss",
+      "p and l",
+      "financial report",
+      "financial reports",
+    )
+  ) {
+    return reply(
+      "To review company performance:\n1. Open Financial Reports for invoice, VAT, and sales summaries.\n2. Open Profit & Loss for internal revenue, cost, and profitability records.",
+      "Company performance dekhne ke liye:\n1. Invoice, VAT aur sales summaries ke liye Financial Reports kholein.\n2. Revenue, costs aur profitability ke liye Profit & Loss kholein.",
+      "Open Financial Reports",
+      "/financial-reports",
+    );
+  }
+
+  if (
+    includesAny("document history", "previous document", "old document", "find document", "search")
+  ) {
+    return reply(
+      "To find a previous document:\n1. Press Ctrl+K and search by document details.\n2. For saved changes to a quotation or delivery note, open Document History.",
+      "Purana document dhoondne ke liye:\n1. Ctrl+K dabayein aur document ki details search karein.\n2. Quotation ya Delivery Note ki purani changes ke liye Document History kholein.",
+      "Open Document History",
+      "/history",
+    );
+  }
+
+  if (includesAny("export", "excel", "spreadsheet", "download report")) {
+    return reply(
+      "To download reports:\n1. Open Export Center for available document and data exports.\n2. For financial Excel/PDF reports, open Financial Reports and choose an export option.",
+      "Reports download karne ke liye:\n1. Document aur data exports ke liye Export Center kholein.\n2. Financial Excel/PDF reports ke liye Financial Reports mein export option choose karein.",
+      "Open Export Center",
+      "/exports",
+    );
+  }
+
+  if (includesAny("team", "approve user", "user access", "member")) {
+    return reply(
+      "To manage company access, open Team. Only an administrator can approve members or change their company role.",
+      "Company access manage karne ke liye Team kholein. Members approve karna ya role badalna sirf administrator kar sakta hai.",
+      "Open Team",
+      "/team",
+    );
+  }
+
+  return null;
+}
+
+export function getAssistantUnavailableReply(): PortalAssistantReply {
+  return {
+    answer:
+      "I can't prepare a custom answer right now, but I can still take you to a portal section. Try asking about invoices, quotations, delivery notes, reports, or daily tasks.",
+    actions: [
+      { label: "Tax Invoices", to: "/tax-invoice" },
+      { label: "Daily Tasks", to: "/daily-tasks" },
+      { label: "Financial Reports", to: "/financial-reports" },
+    ],
+  };
+}
+
 export function resolvePortalAssistantCommand(text: string) {
   const normalized = text
     .toLowerCase()
