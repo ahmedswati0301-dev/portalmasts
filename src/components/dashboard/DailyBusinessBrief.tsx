@@ -24,7 +24,6 @@ import {
 } from "@/hooks/use-data";
 import { formatLongDate, formatMoney, todayIso } from "@/services/calc";
 import { getDailyBusinessFollowUps } from "@/services/daily-business-brief";
-import { classifyProfitLossPaymentCategory } from "@/services/profitLossRecords";
 
 type FollowUpItem = {
   id: string;
@@ -32,14 +31,8 @@ type FollowUpItem = {
   title: string;
   detail: string;
   amount: number;
-  overdue: boolean;
+  attentionLabel?: string;
 };
-
-function greetingForHour(hour: number) {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
 
 export function DailyBusinessBrief({ userId }: { userId: string }) {
   const [minimized, setMinimized] = useState(false);
@@ -51,11 +44,8 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
   const savePreferences = useSaveAppPreferences();
   const settings = useSettings();
   const savedChecklist = preferences.data?.dailyFollowUpChecklists?.[userId];
-  const { pendingGrn, pendingPayments, pendingPaymentValue } = getDailyBusinessFollowUps(
-    grnQuery.data ?? [],
-    invoicesQuery.data ?? [],
-    today,
-  );
+  const { pendingGrn, pendingPayments, pendingPaymentValue, overduePayments } =
+    getDailyBusinessFollowUps(grnQuery.data ?? [], invoicesQuery.data ?? [], today);
   const currency = settings.data?.currency ?? "AED";
 
   const items = useMemo<FollowUpItem[]>(
@@ -66,18 +56,25 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
         title: record.poNumber,
         detail: `Delivered · waiting for GRN · updated ${formatLongDate(record.updatedAt.slice(0, 10))}`,
         amount: record.poValue,
-        overdue: false,
       })),
-      ...pendingPayments.map((record) => ({
-        id: `invoice:${record.id}`,
-        kind: "payment" as const,
-        title: record.invoiceNumber,
-        detail: `${record.customerName} · ${formatLongDate(record.invoiceDate)}`,
-        amount: record.invoiceAmount,
-        overdue: classifyProfitLossPaymentCategory(record, today) === "overdue",
-      })),
+      ...(pendingPayments.length > 0
+        ? [
+            {
+              id: "payments:daily",
+              kind: "payment" as const,
+              title: "Send payment follow-up emails",
+              detail:
+                overduePayments.length > 0
+                  ? `${pendingPayments.length} unpaid invoices · ${overduePayments.length} overdue`
+                  : `${pendingPayments.length} unpaid invoices · none over 30 days`,
+              amount: pendingPaymentValue,
+              attentionLabel:
+                overduePayments.length > 0 ? `${overduePayments.length} overdue` : undefined,
+            },
+          ]
+        : []),
     ],
-    [pendingGrn, pendingPayments, today],
+    [overduePayments.length, pendingGrn, pendingPaymentValue, pendingPayments.length],
   );
   const openCount = items.filter((item) => !completedIds.includes(item.id)).length;
   const completedCount = items.length - openCount;
@@ -136,51 +133,49 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
       aria-labelledby="daily-follow-up-title"
       className="fixed bottom-24 right-3 z-50 flex max-h-[calc(100dvh-7rem)] w-[calc(100vw-1.5rem)] max-w-[440px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white text-slate-900 shadow-[0_24px_80px_rgba(10,25,55,0.3)] sm:right-6"
     >
-      <header className="relative overflow-hidden bg-gradient-to-br from-[#102A56] via-[#164274] to-[#0A7166] px-4 pb-4 pt-4 text-white sm:px-5">
+      <header className="relative overflow-hidden bg-gradient-to-br from-[#102A56] via-[#164274] to-[#0A7166] px-4 py-3 text-white sm:px-5">
         <div
           className="pointer-events-none absolute -right-10 -top-14 size-40 rounded-full bg-cyan-300/15 blur-2xl"
           aria-hidden="true"
         />
-        <div className="relative flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.15em] text-cyan-100">
-              <Sparkles className="size-3" aria-hidden="true" />
-              Daily follow-up desk
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.15em] text-cyan-100">
+            <Sparkles className="size-3" aria-hidden="true" />
+            Daily follow-up desk
+          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="hidden items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-[10px] text-white/90 sm:inline-flex">
+              <CalendarDays className="size-3.5 text-cyan-200" aria-hidden="true" />
+              <time dateTime={today}>{todayLabel}</time>
             </span>
-            <h2
-              id="daily-follow-up-title"
-              className="mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl"
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0 rounded-full text-white hover:bg-white/15 hover:text-white"
+              aria-label="Minimize today's follow-ups"
+              title="Minimize"
+              onClick={() => setMinimized(true)}
             >
-              {greetingForHour(new Date().getHours())} — today's follow-ups
-            </h2>
-            <p className="mt-1 text-xs text-blue-100/85">
-              Review pending GRNs and customer payments.
-            </p>
+              <ChevronDown className="size-4" aria-hidden="true" />
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-9 shrink-0 rounded-full text-white hover:bg-white/15 hover:text-white"
-            aria-label="Minimize today's follow-ups"
-            title="Minimize"
-            onClick={() => setMinimized(true)}
-          >
-            <ChevronDown className="size-5" aria-hidden="true" />
-          </Button>
         </div>
-
-        <div className="relative mt-3 flex flex-wrap items-center gap-2 text-[10px]">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-white/90">
-            <CalendarDays className="size-3.5 text-cyan-200" aria-hidden="true" />
-            <time dateTime={today}>{todayLabel}</time>
-          </span>
-          <span className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-white/90">
-            {dataLoading
-              ? "Loading your priorities…"
-              : `${openCount} follow-up${openCount === 1 ? "" : "s"} left`}
-          </span>
-        </div>
+        <h2
+          id="daily-follow-up-title"
+          className="relative mt-2 font-display text-lg font-bold tracking-tight sm:text-xl"
+        >
+          Daily follow-ups
+        </h2>
+        <p className="relative mt-0.5 text-[11px] text-blue-100/85">
+          Your GRN queue and customer payment priorities.
+        </p>
+        <time
+          dateTime={today}
+          className="relative mt-1 block text-[10px] text-blue-100/70 sm:hidden"
+        >
+          {todayLabel}
+        </time>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -257,7 +252,7 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
               <div>
                 <p className="text-xs font-bold text-slate-900">Today's action list</p>
                 <p className="mt-0.5 text-[10px] text-slate-500">
-                  Tick a box once you've followed up.
+                  Mark each action complete after you've followed up.
                 </p>
               </div>
               {items.length > 0 && (
@@ -303,7 +298,7 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
 
             {pendingPayments.length > 0 && (
               <FollowUpGroup
-                title="Customer payments"
+                title="Payment collection"
                 count={pendingPayments.length}
                 icon={CreditCard}
                 iconTone="blue"
@@ -467,9 +462,9 @@ function FollowUpRow({
           >
             {item.title}
           </span>
-          {item.overdue && !checked && (
+          {item.attentionLabel && !checked && (
             <span className="shrink-0 rounded-full bg-rose-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-rose-700">
-              30+ days
+              {item.attentionLabel}
             </span>
           )}
           {checked && (
