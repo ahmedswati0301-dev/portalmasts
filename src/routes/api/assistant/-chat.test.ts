@@ -128,4 +128,17 @@ describe("Portal Assistant API", () => {
     expect(mocks.createClient).not.toHaveBeenCalled();
     expect(mocks.generateChatCompletion).not.toHaveBeenCalled();
   });
+
+  it("explains assistant availability without exposing setup details", async () => {
+    delete process.env["LOVABLE_API_KEY"];
+
+    const response = await handlePortalAssistantChat(assistantRequest({ token: "session-token" }));
+    const payload = (await response.json()) as { error: string };
+
+    expect(response.status).toBe(503);
+    expect(payload.error).toContain("contact your company administrator");
+    expect(payload.error.toLowerCase()).not.toContain("configured");
+    expect(payload.error.toLowerCase()).not.toContain("server");
+    expect(mocks.generateChatCompletion).not.toHaveBeenCalled();
+  });
 });

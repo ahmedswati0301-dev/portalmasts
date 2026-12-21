@@ -50,17 +50,17 @@ function gatewayErrorMessage(error: GatewayError) {
     case "configuration_error":
     case "authentication_error":
     case "permission_denied":
-      return "The AI gateway is not authorized. Check the server configuration.";
+      return "The Portal Assistant is temporarily unavailable. Please try again later or contact your company administrator.";
     case "payment_required":
-      return "The AI service has insufficient credits.";
+      return "The Portal Assistant is temporarily unavailable. Please try again later or contact your company administrator.";
     case "rate_limited":
-      return "The AI rate limit was exceeded. Wait briefly and try again.";
+      return "We're receiving many questions right now. Please wait a moment and try again.";
     case "timeout":
-      return "The assistant took too long to respond. Please try again.";
+      return "That took longer than expected. Please try again.";
     case "network_error":
-      return "The assistant could not be reached. Please try again.";
+      return "We couldn't connect to Portal Assistant. Check your internet connection and try again.";
     default:
-      return "The assistant could not respond right now. Please try again.";
+      return "Portal Assistant couldn't prepare an answer just now. Please try again.";
   }
 }
 
@@ -77,7 +77,10 @@ export async function handlePortalAssistantChat(request: Request) {
   const supabaseUrl = process.env["VITE_SUPABASE_URL"];
   const supabaseAnonKey = process.env["VITE_SUPABASE_ANON_KEY"];
   if (!supabaseUrl || !supabaseAnonKey) {
-    return failure("Authentication is not configured on the server.", 503);
+    return failure(
+      "We couldn't confirm your sign-in. Refresh the page and sign in again. If the problem continues, contact your company administrator.",
+      503,
+    );
   }
 
   try {
@@ -93,7 +96,10 @@ export async function handlePortalAssistantChat(request: Request) {
     const { data: accessRows, error: accessError } = await supabase.rpc("get_my_access");
     if (accessError) {
       console.error("Portal Assistant access check failed", { message: accessError.message });
-      return failure("Could not verify your company access. Please try again.", 503);
+      return failure(
+        "We couldn't confirm your account access just now. Please try again or contact your company administrator.",
+        503,
+      );
     }
     const access = accessRows?.[0];
     if (
@@ -101,14 +107,17 @@ export async function handlePortalAssistantChat(request: Request) {
       !access.company_id ||
       !["admin", "member"].includes(access.member_role ?? "")
     ) {
-      return failure("Approved company access is required to use the Portal Assistant.", 403);
+      return failure(
+        "Your account doesn't have access to Portal Assistant yet. Please contact your company administrator.",
+        403,
+      );
     }
 
     let rawBody: unknown;
     try {
       rawBody = await request.json();
     } catch {
-      return failure("The chat request is not valid JSON.", 400);
+      return failure("We couldn't process that message. Please send it again.", 400);
     }
     const parsed = requestSchema.safeParse(rawBody);
     if (!parsed.success) {
@@ -116,7 +125,12 @@ export async function handlePortalAssistantChat(request: Request) {
     }
 
     const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) return failure("The Portal Assistant is not configured on the server.", 503);
+    if (!apiKey) {
+      return failure(
+        "The Portal Assistant is temporarily unavailable. Please try again later or contact your company administrator.",
+        503,
+      );
+    }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -143,12 +157,18 @@ export async function handlePortalAssistantChat(request: Request) {
         rawReply = JSON.parse(content);
       } catch {
         console.error("Portal Assistant gateway returned invalid JSON", { runId: result.id });
-        return failure("The assistant could not format its reply. Please try again.", 502);
+        return failure(
+          "Portal Assistant couldn't prepare an answer just now. Please try again.",
+          502,
+        );
       }
       const reply = portalAssistantReplySchema.safeParse(rawReply);
       if (!reply.success) {
         console.error("Portal Assistant gateway returned an invalid reply", { runId: result.id });
-        return failure("The assistant returned an invalid reply. Please try again.", 502);
+        return failure(
+          "Portal Assistant couldn't prepare an answer just now. Please try again.",
+          502,
+        );
       }
       return Response.json({ ok: true, ...reply.data });
     } catch (error) {
@@ -156,7 +176,7 @@ export async function handlePortalAssistantChat(request: Request) {
         console.error("Portal Assistant gateway request timed out", {
           timeoutMs: PROVIDER_TIMEOUT_MS,
         });
-        return failure("The assistant took too long to respond. Please try again.", 504);
+        return failure("That took longer than expected. Please try again.", 504);
       }
       if (error instanceof GatewayError) {
         console.error("Portal Assistant gateway request failed", {
@@ -169,7 +189,7 @@ export async function handlePortalAssistantChat(request: Request) {
       console.error("Portal Assistant gateway request failed before a response", {
         errorName: error instanceof Error ? error.name : "UnknownError",
       });
-      return failure("The assistant could not be reached. Please try again.", 502);
+      return failure("We couldn't connect to Portal Assistant. Please try again.", 502);
     } finally {
       clearTimeout(timeout);
     }
@@ -177,7 +197,7 @@ export async function handlePortalAssistantChat(request: Request) {
     console.error("Portal Assistant request failed", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    return failure("The assistant could not complete your request.", 500);
+    return failure("Portal Assistant couldn't answer just now. Please try again in a moment.", 500);
   }
 }
 

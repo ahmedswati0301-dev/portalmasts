@@ -90,7 +90,12 @@ export function PortalAssistant() {
           messages: nextMessages.slice(-8).map(({ role, content }) => ({ role, content })),
         }),
       });
-      const payload: unknown = await response.json();
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new Error("Portal Assistant couldn't respond just now. Please try again.");
+      }
       if (!response.ok) {
         const errorMessage =
           payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
@@ -100,7 +105,7 @@ export function PortalAssistant() {
       }
       const reply = portalAssistantReplySchema.safeParse(payload);
       if (!reply.success) {
-        throw new Error("The assistant returned an invalid reply. Please try again.");
+        throw new Error("Portal Assistant couldn't prepare an answer just now. Please try again.");
       }
       setMessages([
         ...nextMessages,
@@ -109,7 +114,13 @@ export function PortalAssistant() {
     } catch (reason) {
       setMessages(messages);
       setInput(content);
-      setError(reason instanceof Error ? reason.message : "The assistant could not respond.");
+      setError(
+        reason instanceof TypeError
+          ? "We couldn't connect to Portal Assistant. Check your internet connection and try again."
+          : reason instanceof Error
+            ? reason.message
+            : "Portal Assistant couldn't respond just now. Please try again.",
+      );
     } finally {
       setSending(false);
     }
