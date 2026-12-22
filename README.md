@@ -37,6 +37,10 @@ The app uses Supabase Auth sessions for Google OAuth and email/password signup/l
 4. In Supabase Dashboard → Authentication → Providers → Google, enable Google and enter the Google **Client ID** and **Client secret**. Keep the secret only in the Supabase Dashboard. Save the provider settings.
 5. In Supabase Dashboard → Authentication → URL Configuration, set the Site URL to the production app origin and allow the local and production app callback URLs listed above. The app uses `${window.location.origin}/login` for OAuth and password-reset returns; this workspace's Vite configuration serves locally on port `8080`.
 
+### Google Analytics via Tag Manager
+
+The app loads the Google Tag Manager container `GTM-KFKCP92Q` on every route. Configure and publish a Google Analytics 4 tag in that GTM container to collect analytics; loading the container alone does not confirm that analytics events are configured or being received.
+
 ### Invoice-operation safety gate
 
 The initial company authorization migration intentionally revokes invoice table grants and any pre-existing `save_invoice` execute grant. The invoice CRUD and corrective migrations restore the company-checked RPC and company-wide table access while keeping RLS enabled. [`20261204050000_restore_save_invoice_rpc.sql`](./supabase/migrations/20261204050000_restore_save_invoice_rpc.sql) safely reinstalls the RPC, verifies the expected invoice schema, foreign keys, and RLS policies, grants execution only to `authenticated`, and reloads the PostgREST schema cache. Apply and verify migrations against the standalone Supabase project before setting `VITE_SUPABASE_INVOICE_OPERATIONS_ENABLED=true`.
