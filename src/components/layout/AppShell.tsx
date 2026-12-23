@@ -51,6 +51,7 @@ import { NotificationCenter } from "./NotificationCenter";
 import { PortalAssistant } from "./PortalAssistant";
 import { DailyBusinessBrief } from "@/components/dashboard/DailyBusinessBrief";
 import { DOC_ROUTES, type DocType } from "@/types";
+import { MemberLocationWeather } from "./MemberLocationWeather";
 
 type NavPath =
   | "/"
@@ -105,9 +106,6 @@ const NAV: Array<{
     items: [{ title: "Company Settings", to: "/settings", icon: SlidersHorizontal }],
   },
 ];
-
-const TAGLINE =
-  "Quotations · Delivery Notes · Tax Invoices · GRN & Invoices · Statements of Account";
 
 function AppSidebar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -245,16 +243,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen w-full">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-16 shrink-0 items-center gap-4 border-b-2 border-primary bg-navy px-4 text-navy-foreground shadow-sm sm:px-6">
-            <div className="flex min-w-0 flex-1 items-center gap-4">
+          <header className="flex min-h-16 flex-wrap items-center gap-3 border-b-2 border-primary bg-navy px-4 py-2 text-navy-foreground shadow-sm sm:px-6 xl:flex-nowrap xl:gap-1.5 xl:px-4">
+            <div className="flex min-w-0 flex-1 items-center gap-4 xl:w-[166px] xl:flex-none xl:gap-3">
               <SidebarTrigger className="text-navy-foreground hover:bg-sidebar-accent hover:text-navy-foreground" />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="truncate font-display text-xl font-semibold uppercase leading-6">
                   Welcome back
                 </p>
-                <p className="truncate text-[13px] text-navy-foreground/80">{TAGLINE}</p>
               </div>
             </div>
+            <MemberLocationWeather className="order-last w-full border-t border-white/10 pt-2 xl:order-none xl:w-[464px] xl:border-0 xl:pt-0" />
             <Button
               type="button"
               variant="outline"
