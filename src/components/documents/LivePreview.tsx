@@ -1,4 +1,4 @@
-import { Download, ExternalLink, Loader2 } from "lucide-react";
+import { Download, ExternalLink, Loader2, MessageCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { fitDocumentToOnePage, PAGE_WIDTH } from "@/services/pdf/generate";
@@ -14,6 +14,7 @@ interface Props {
   busy: boolean;
   onOpen: () => void;
   onDownload: () => void;
+  onWhatsApp: () => void;
 }
 
 /** The A4 page, shrunk to fit the panel. The PDF is made from the same element at full size. */
@@ -26,6 +27,7 @@ export function LivePreview({
   busy,
   onOpen,
   onDownload,
+  onWhatsApp,
 }: Props) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
@@ -68,6 +70,10 @@ export function LivePreview({
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={onOpen} disabled={busy}>
             <ExternalLink /> Open
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={onWhatsApp} disabled={busy}>
+            {busy ? <Loader2 className="animate-spin" /> : <MessageCircle />}
+            WhatsApp PDF
           </Button>
           <Button type="button" size="sm" onClick={onDownload} disabled={busy}>
             {busy ? <Loader2 className="animate-spin" /> : <Download />} Download PDF

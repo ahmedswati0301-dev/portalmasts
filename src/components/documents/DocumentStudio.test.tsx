@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   saveSettings: vi.fn(),
   saveDraft: vi.fn(),
   saveDraftAsync: vi.fn(async () => undefined),
+  renderDocumentPdf: vi.fn(async () => new Blob(["pdf"], { type: "application/pdf" })),
+  downloadBlob: vi.fn(),
   drafts: {
     data: [],
     refetch: vi.fn(async () => ({ data: [] })),
@@ -46,6 +48,13 @@ vi.mock("@/hooks/use-data", () => ({
       currency: "AED",
     },
   }),
+}));
+vi.mock("@/services/pdf/generate", () => ({
+  downloadBlob: mocks.downloadBlob,
+  fitDocumentToOnePage: vi.fn(),
+  PAGE_WIDTH: 794,
+  pdfFileName: (number: string) => `${number}.pdf`,
+  renderDocumentPdf: mocks.renderDocumentPdf,
 }));
 vi.mock("./DocumentForm", () => ({
   DocumentForm: ({
@@ -88,7 +97,20 @@ vi.mock("./DocumentForm", () => ({
   ),
 }));
 vi.mock("./LivePreview", () => ({
-  LivePreview: () => <button type="button">Download PDF</button>,
+  LivePreview: ({
+    onWhatsApp,
+    pageRef,
+  }: {
+    onWhatsApp: () => void;
+    pageRef: { current: HTMLDivElement | null };
+  }) => (
+    <div ref={pageRef}>
+      <button type="button">Download PDF</button>
+      <button type="button" onClick={onWhatsApp}>
+        WhatsApp PDF
+      </button>
+    </div>
+  ),
 }));
 vi.mock("./EmailDialog", () => ({ EmailDialog: () => null }));
 vi.mock("./ExistingDataDialog", () => ({ ExistingDataDialog: () => null }));
@@ -105,6 +127,14 @@ afterEach(() => {
   mocks.saveSettings.mockReset();
   mocks.saveDraft.mockReset();
   mocks.saveDraftAsync.mockReset().mockResolvedValue(undefined);
+  mocks.renderDocumentPdf
+    .mockReset()
+    .mockResolvedValue(new Blob(["pdf"], { type: "application/pdf" }));
+  mocks.downloadBlob.mockReset();
+  Reflect.deleteProperty(navigator, "canShare");
+  Reflect.deleteProperty(navigator, "share");
+  Reflect.deleteProperty(navigator, "userAgent");
+  vi.restoreAllMocks();
 });
 
 describe("DocumentStudio", () => {
@@ -155,6 +185,53 @@ describe("DocumentStudio", () => {
     expect(mocks.saveSettings).toHaveBeenCalledWith(
       expect.objectContaining({ documentTemplate: "premium-corporate" }),
       expect.objectContaining({ onError: expect.any(Function) }),
+    );
+  });
+
+  it("shares the PDF and prepared message through the native share sheet", async () => {
+    const share = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "canShare", {
+      configurable: true,
+      value: vi.fn(() => true),
+    });
+    Object.defineProperty(navigator, "share", { configurable: true, value: share });
+    mocks.documents.data = [];
+    mocks.documents.isError = false;
+
+    render(<DocumentStudio type="quotation" id={undefined} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "WhatsApp PDF" }));
+
+    await waitFor(() => {
+      expect(share).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: expect.stringContaining("Quotation"),
+          text: expect.stringContaining("Please find attached quotation"),
+          files: [expect.objectContaining({ type: "application/pdf" })],
+        }),
+      );
+    });
+    expect(mocks.downloadBlob).not.toHaveBeenCalled();
+  });
+
+  it("falls back to WhatsApp Web and a PDF download when native file sharing is unavailable", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    mocks.documents.data = [];
+    mocks.documents.isError = false;
+
+    render(<DocumentStudio type="quotation" id={undefined} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "WhatsApp PDF" }));
+
+    await waitFor(() => {
+      expect(mocks.downloadBlob).toHaveBeenCalledWith(
+        expect.any(Blob),
+        expect.stringMatching(/\.pdf$/),
+      );
+    });
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining("https://web.whatsapp.com/send?text="),
+      "_blank",
     );
   });
 
