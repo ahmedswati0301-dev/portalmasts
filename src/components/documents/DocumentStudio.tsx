@@ -437,44 +437,22 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     const whatsappUrl = new URL("https://web.whatsapp.com/send");
     if (phone) whatsappUrl.searchParams.set("phone", phone);
     whatsappUrl.searchParams.set("text", message);
-    const canShareFiles =
-      typeof navigator.share === "function" &&
-      typeof navigator.canShare === "function" &&
-      navigator.canShare({
-        files: [new File([], filename, { type: "application/pdf" })],
-      });
-    let whatsappTab: Window | null = null;
-
-    if (!canShareFiles) {
-      whatsappTab = window.open(whatsappUrl.href, "_blank");
-      if (whatsappTab) whatsappTab.opener = null;
-    }
+    const whatsappTab = window.open(whatsappUrl.href, "_blank");
+    if (whatsappTab) whatsappTab.opener = null;
 
     setPdfBusy(true);
     try {
       const blob = await makePdf();
-      const file = new File([blob], filename, { type: "application/pdf" });
-
-      if (canShareFiles && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: `${label} ${doc.number}`,
-            text: message,
-          });
-          toast.success("Choose WhatsApp from the share menu to send the PDF.");
-          return;
-        } catch (error) {
-          if (error instanceof Error && error.name === "AbortError") return;
-        }
-      }
-
       downloadBlob(blob, filename);
-      if (!whatsappTab) {
-        whatsappTab = window.open(whatsappUrl.href, "_blank");
-        if (whatsappTab) whatsappTab.opener = null;
+      if (whatsappTab) {
+        toast.success(
+          "WhatsApp Web opened and the PDF downloaded. Attach the PDF in the chat to send.",
+        );
+      } else {
+        toast.warning(
+          "PDF downloaded, but your browser blocked WhatsApp Web. Allow pop-ups and try again.",
+        );
       }
-      toast.warning("PDF downloaded. Attach it manually in WhatsApp Web to send.");
     } catch {
       whatsappTab?.close();
       toast.error("The PDF could not be created. Please try again.");

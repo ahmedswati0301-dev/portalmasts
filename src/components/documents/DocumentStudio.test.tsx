@@ -188,33 +188,7 @@ describe("DocumentStudio", () => {
     );
   });
 
-  it("shares the PDF and prepared message through the native share sheet", async () => {
-    const share = vi.fn(async () => undefined);
-    Object.defineProperty(navigator, "canShare", {
-      configurable: true,
-      value: vi.fn(() => true),
-    });
-    Object.defineProperty(navigator, "share", { configurable: true, value: share });
-    mocks.documents.data = [];
-    mocks.documents.isError = false;
-
-    render(<DocumentStudio type="quotation" id={undefined} />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "WhatsApp PDF" }));
-
-    await waitFor(() => {
-      expect(share).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: expect.stringContaining("Quotation"),
-          text: expect.stringContaining("Please find attached quotation"),
-          files: [expect.objectContaining({ type: "application/pdf" })],
-        }),
-      );
-    });
-    expect(mocks.downloadBlob).not.toHaveBeenCalled();
-  });
-
-  it("falls back to WhatsApp Web and a PDF download when native file sharing is unavailable", async () => {
+  it("opens WhatsApp Web directly and downloads the PDF without native sharing", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     mocks.documents.data = [];
     mocks.documents.isError = false;
@@ -233,6 +207,7 @@ describe("DocumentStudio", () => {
       expect.stringContaining("https://web.whatsapp.com/send?text="),
       "_blank",
     );
+    expect(navigator.share).toBeUndefined();
   });
 
   it("creates a separate target draft from the current document and opens it", async () => {
