@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
   CircleAlert,
   ClipboardCheck,
   CreditCard,
@@ -55,6 +54,11 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
   const { pendingGrn, pendingPayments, pendingPaymentValue, overduePayments } =
     getDailyBusinessFollowUps(grnQuery.data ?? [], invoicesQuery.data ?? [], today);
   const currency = settings.data?.currency ?? "AED";
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMinimized(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const refreshForNewDay = useCallback(() => {
     const currentDay = todayIso();
@@ -184,17 +188,6 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
               <CalendarDays className="size-3.5 text-cyan-200" aria-hidden="true" />
               <time dateTime={today}>{todayLabel}</time>
             </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8 shrink-0 rounded-full text-white hover:bg-white/15 hover:text-white"
-              aria-label="Minimize today's follow-ups"
-              title="Minimize"
-              onClick={() => setMinimized(true)}
-            >
-              <ChevronDown className="size-4" aria-hidden="true" />
-            </Button>
           </div>
         </div>
         <h2
