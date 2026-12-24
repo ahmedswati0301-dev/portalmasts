@@ -63,10 +63,16 @@ function toLines(blocks: OcrBlock[], pageWidth: number): TextLine[] {
  * Starts Tesseract in the browser. The engine and its English language data are downloaded
  * on first use (then cached by the browser); nothing is sent to a server.
  */
-export async function createOcrEngine(onProgress: (p: ExtractionProgress) => void): Promise<OcrEngine> {
+export async function createOcrEngine(
+  onProgress: (p: ExtractionProgress) => void,
+): Promise<OcrEngine> {
   const { createWorker } = await import("tesseract.js");
   let label = "Reading text";
   const worker = await createWorker("eng", 1, {
+    workerPath: "/ocr/worker.min.js",
+    corePath: "/ocr/tesseract-core-lstm.wasm.js",
+    langPath: "/ocr",
+    gzip: false,
     logger: (m: { status: string; progress: number }) => {
       if (m.status === "recognizing text") onProgress({ stage: label, progress: m.progress });
       else onProgress({ stage: "Preparing the text reader", progress: m.progress * 0.3 });

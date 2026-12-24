@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractFromFile } from "@/services/extraction";
 import { ExtractionDialog } from "./ExtractionDialog";
 import type { CompanySettings } from "@/types";
 
@@ -11,16 +10,25 @@ vi.mock("@/services/storage", () => ({
 vi.mock("@/services/purchaseOrders", () => ({
   findSavedPurchaseOrder: vi.fn().mockResolvedValue(null),
   hashFile: vi.fn().mockResolvedValue("pdf-hash"),
-  PURCHASE_ORDER_ACCEPT: ".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf",
-  PURCHASE_ORDER_MAX_BYTES: 10 * 1024 * 1024,
+  PURCHASE_ORDER_ACCEPT:
+    ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf",
+  PURCHASE_ORDER_MAX_BYTES: 25 * 1024 * 1024,
   savePurchaseOrder: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("@/services/extraction", () => ({
   extractFromFile: vi.fn().mockResolvedValue({
-    text: "Purchase order text from page one and page two",
+    text: `Purchase Order
+PO No.: PO-AB-001
+PO Date: 24/12/2026
+Buyer: Bright Buyer LLC
+Supplier: Example Seller
+Description Qty UOM Unit Price Amount
+1 Copper cable 2 pcs 1,250.00 2,500.00`,
     fields: {},
     usedOcr: true,
+    pageCount: 1,
+    lines: [],
   }),
 }));
 
@@ -55,7 +63,7 @@ afterEach(() => {
 });
 
 describe("ExtractionDialog", () => {
-  it("opens the purchase order upload flow and requires Extract Data", async () => {
+  it("opens the purchase order upload flow and requires an upload", async () => {
     const onClose = vi.fn();
     render(
       <ExtractionDialog
@@ -67,47 +75,44 @@ describe("ExtractionDialog", () => {
       />,
     );
 
-    expect(await screen.findByText("Upload Your Purchase Order")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Extract Data" })).toBeDisabled();
+    expect(await screen.findByText("Extract PO details")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Extract PO" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("reads every PDF page locally and sends text instead of the PDF file", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: false,
-      json: async () => ({ ok: false, error: "Mocked response" }),
-    });
+  it("extracts a PDF locally, allows correction, and applies only after confirmation", async () => {
+    const onApply = vi.fn();
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     render(
       <ExtractionDialog
         open
         type="tax_invoice"
         settings={settings}
-        onApply={vi.fn()}
+        onApply={onApply}
         onClose={vi.fn()}
       />,
     );
 
     const file = new File(["pdf"], "order.pdf", { type: "application/pdf" });
     fireEvent.change(screen.getByTestId("scan-input"), { target: { files: [file] } });
-    fireEvent.click(await screen.findByRole("button", { name: "Extract Data" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Extract PO" }));
 
-    await screen.findByRole("alert");
-    expect(extractFromFile).toHaveBeenCalledWith(
-      file,
-      {
-        name: settings.name,
-        trn: settings.trn,
-        email: settings.email,
-        phone: settings.phone,
-      },
-      "tax_invoice",
-      expect.any(Function),
-    );
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-    const requestBody = fetchMock.mock.calls[0]?.[1]?.body as FormData;
-    expect(requestBody.get("documentText")).toBe("Purchase order text from page one and page two");
-    expect(requestBody.get("file")).toBeNull();
+    expect(await screen.findByDisplayValue("PO-AB-001")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Bright Buyer LLC")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Put PO details into document" }),
+    ).toBeInTheDocument();
+    expect(onApply).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByDisplayValue("Copper cable"), {
+      target: { value: "Copper wire" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Put PO details into document" }));
+
+    await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
+    expect(onApply.mock.calls[0]?.[0].items[0]?.description).toBe("Copper wire");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

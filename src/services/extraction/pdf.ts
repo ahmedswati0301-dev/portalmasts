@@ -33,7 +33,11 @@ function toLines(runs: Glyphs[], pageWidth: number): TextLine[] {
           segments.push({ x0, x1, text: run.text });
         }
       }
-      return { segments: segments.map((s) => ({ ...s, text: s.text.replace(/\s+/g, " ").trim() })).filter((s) => s.text) };
+      return {
+        segments: segments
+          .map((s) => ({ ...s, text: s.text.replace(/\s+/g, " ").trim() }))
+          .filter((s) => s.text),
+      };
     })
     .filter((line) => line.segments.length);
 }
@@ -41,6 +45,7 @@ function toLines(runs: Glyphs[], pageWidth: number): TextLine[] {
 export interface PdfExtraction {
   lines: TextLine[];
   usedOcr: boolean;
+  pageCount: number;
 }
 
 /**
@@ -59,8 +64,12 @@ export async function extractPdf(
   const lines: TextLine[] = [];
   let usedOcr = false;
   try {
+    const pages: Array<{ runs: Glyphs[]; width: number; scanned: boolean }> = [];
     for (let n = 1; n <= pdf.numPages; n++) {
-      onProgress({ stage: `Reading page ${n} of ${pdf.numPages}`, progress: (n - 1) / pdf.numPages });
+      onProgress({
+        stage: `Checking page ${n} of ${pdf.numPages}`,
+        progress: (n - 1) / pdf.numPages,
+      });
       const page = await pdf.getPage(n);
       const viewport = page.getViewport({ scale: 1 });
       const content = await page.getTextContent();
@@ -77,8 +86,28 @@ export async function extractPdf(
         });
       }
       const textLength = runs.reduce((sum, r) => sum + r.text.trim().length, 0);
-      if (textLength >= 40) {
-        lines.push(...toLines(runs, viewport.width));
+      pages.push({
+        runs,
+        width: viewport.width,
+        scanned: textLength < 40,
+      });
+    }
+    const scannedPages = pages.filter((page) => page.scanned).length;
+    if (scannedPages > 8) {
+      throw new Error(
+        "This scanned PDF has more than 8 pages. Split it into smaller files and try again.",
+      );
+    }
+    for (let n = 1; n <= pages.length; n++) {
+      onProgress({
+        stage: `Reading page ${n} of ${pdf.numPages}`,
+        progress: (n - 1) / pdf.numPages,
+      });
+      const page = await pdf.getPage(n);
+      const pageInfo = pages[n - 1];
+      if (!pageInfo) continue;
+      if (!pageInfo.scanned) {
+        lines.push(...toLines(pageInfo.runs, pageInfo.width));
         continue;
       }
       // Scanned page: no usable text layer, so render it and read it with OCR.
@@ -94,5 +123,5 @@ export async function extractPdf(
   } finally {
     await task.destroy();
   }
-  return { lines, usedOcr };
+  return { lines, usedOcr, pageCount: pdf.numPages };
 }

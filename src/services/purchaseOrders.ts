@@ -1,15 +1,10 @@
 import { storage } from "@/services/storage";
 import { documentTotals } from "@/services/calc";
-import type {
-  DocumentRecord,
-  LineItem,
-  PurchaseOrderData,
-  SavedPurchaseOrder,
-} from "@/types";
+import type { DocumentRecord, LineItem, PurchaseOrderData, SavedPurchaseOrder } from "@/types";
 
 export const PURCHASE_ORDER_ACCEPT =
   ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf";
-export const PURCHASE_ORDER_MAX_BYTES = 10 * 1024 * 1024;
+export const PURCHASE_ORDER_MAX_BYTES = 25 * 1024 * 1024;
 
 export async function hashFile(file: Blob): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -18,15 +13,17 @@ export async function hashFile(file: Blob): Promise<string> {
 
 export async function findSavedPurchaseOrder(fileHash: string) {
   const records = await storage.purchaseOrders.list();
-  return records.find(
-    (record) =>
-      record &&
-      typeof record === "object" &&
-      record.source &&
-      record.source.file_hash === fileHash &&
-      record.data &&
-      typeof record.data === "object",
-  ) ?? null;
+  return (
+    records.find(
+      (record) =>
+        record &&
+        typeof record === "object" &&
+        record.source &&
+        record.source.file_hash === fileHash &&
+        record.data &&
+        typeof record.data === "object",
+    ) ?? null
+  );
 }
 
 export async function savePurchaseOrder(
@@ -50,43 +47,39 @@ export function mapPurchaseOrderToDocument(
     id: crypto.randomUUID(),
     code: item.item_code ?? "",
     description: [item.description, item.details].filter(Boolean).join(" - "),
-    qty: item.quantity ?? 1,
-    uom: item.unit ?? "Nos",
-    unitPrice: doc.type === "delivery_note" ? 0 : item.unit_price ?? 0,
+    qty: item.quantity ?? 0,
+    uom: item.unit ?? "",
+    unitPrice: doc.type === "delivery_note" ? 0 : (item.unit_price ?? 0),
     ...(doc.type === "tax_invoice" ? { unitCost: null } : {}),
   }));
 
-  const poDate =
-    data.po_date && /^\d{4}-\d{2}-\d{2}$/.test(data.po_date) ? data.po_date : doc.date;
+  const poDate = data.po_date && /^\d{4}-\d{2}-\d{2}$/.test(data.po_date) ? data.po_date : "";
   const deliveryLocation =
-    doc.type === "delivery_note" ? data.delivery_address || doc.deliveryLocation : doc.deliveryLocation;
+    doc.type === "delivery_note"
+      ? data.delivery_address || doc.deliveryLocation
+      : doc.deliveryLocation;
 
   return {
     ...doc,
-    date: poDate,
-    poNumber: data.po_number ?? doc.poNumber,
-    reference: data.reference ?? data.quotation_ref ?? doc.reference,
-    paymentTerms: doc.type === "delivery_note"
-      ? doc.paymentTerms
-      : data.payment_terms ?? doc.paymentTerms,
+    date: poDate || doc.date,
+    poNumber: data.po_number || doc.poNumber,
+    reference: data.quotation_ref || data.reference || data.project_id || doc.reference,
+    paymentTerms:
+      doc.type === "delivery_note" ? doc.paymentTerms : (data.payment_terms ?? doc.paymentTerms),
     deliveryLocation,
-    currency: data.currency ?? doc.currency,
-    vatPercent: doc.type === "delivery_note"
-      ? doc.vatPercent
-      : data.vat_rate ?? doc.vatPercent,
-    validity: doc.type === "quotation"
-      ? doc.validity
-      : doc.validity,
+    currency: data.currency || doc.currency,
+    vatPercent: doc.type === "delivery_note" ? doc.vatPercent : (data.vat_rate ?? doc.vatPercent),
+    validity: doc.type === "quotation" ? doc.validity : doc.validity,
     customer: {
-      name: data.customer.company_name ?? doc.customer.name,
-      address: data.customer.address ?? doc.customer.address,
-      attention: data.customer.contact_person ?? doc.customer.attention,
-      trn: doc.type === "delivery_note" ? doc.customer.trn : data.customer.trn ?? doc.customer.trn,
-      phone: data.customer.phone ?? doc.customer.phone,
-      email: data.customer.email ?? doc.customer.email,
+      name: data.customer.company_name || doc.customer.name,
+      address: data.customer.address || doc.customer.address,
+      attention: data.customer.contact_person || doc.customer.attention,
+      trn: data.customer.trn || doc.customer.trn,
+      phone: data.customer.phone || doc.customer.phone,
+      email: data.customer.email || doc.customer.email,
     },
     items: items.length ? items : doc.items,
-    notes: data.notes ? `${doc.notes}${doc.notes && data.notes ? "\n" : ""}${data.notes}` : doc.notes,
+    notes: data.notes || doc.notes,
   };
 }
 

@@ -605,7 +605,7 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
             </DropdownMenuContent>
           </DropdownMenu>
           <Button type="button" variant="outline" onClick={() => setScanOpen(true)}>
-            <ImageUp /> Import Data from Image
+            <ImageUp /> Extract PO
           </Button>
           <Button
             type="button"

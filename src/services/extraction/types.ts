@@ -59,7 +59,9 @@ export interface ExtractionProgress {
 
 export interface ExtractionResult {
   text: string;
+  lines: TextLine[];
   fields: ExtractedFields;
   /** True when the text came from OCR rather than the file's own text layer */
   usedOcr: boolean;
+  pageCount: number;
 }

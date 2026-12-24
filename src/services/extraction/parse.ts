@@ -145,9 +145,10 @@ function readColumn(
     if (inline && /:/.test(label.text)) out.push(inline);
     let misses = 0;
     for (let j = i + 1; j < Math.min(lines.length, stopAt) && out.length < 8; j++) {
-      const inColumn = (lines[j]?.segments ?? []).filter(
-        (s) => s.x0 >= left && s.x0 < right - 0.005,
-      );
+      const inColumn = (lines[j]?.segments ?? []).filter((s) => {
+        const center = (s.x0 + s.x1) / 2;
+        return center >= left && center < right - 0.005;
+      });
       if (!inColumn.length) {
         misses += 1;
         if (misses >= 2 || out.length === 0) break;
@@ -169,6 +170,7 @@ interface ParsedRow {
 interface ItemColumns {
   code: number;
   description: number;
+  department: number;
   qty: number;
   uom: number;
   unitPrice: number;
@@ -190,21 +192,38 @@ function findItemColumns(lines: TextLine[], start: number): ItemColumns | null {
     qty: findHeaderColumn(lines, start, /\b(?:qty|quantity|qnty)\b/i),
     uom: findHeaderColumn(lines, start, /\buom\b|unit\s+of\s+measure/i),
     unitPrice: findHeaderColumn(lines, start, /unit\s*price|unit\s*rate/i),
-    amount: findHeaderColumn(lines, start, /\bamount\b(?!.*\btotal\b)(?!.*\btax\b)/i),
+    department: findHeaderColumn(lines, start, /\bdepartment\b/i),
+    amount: findHeaderColumn(lines, start, /^\s*amount\b/i),
   };
-  return Object.values(columns).every((x) => x >= 0) ? columns : null;
+  return [
+    columns.code,
+    columns.description,
+    columns.qty,
+    columns.uom,
+    columns.unitPrice,
+    columns.amount,
+  ].every((x) => x >= 0)
+    ? columns
+    : null;
 }
 
 function parsePositionedRow(line: TextLine, columns: ItemColumns): ParsedRow | null {
   const between = (from: number, to: number) =>
     clean(
       line.segments
-        .filter((segment) => segment.x0 >= from && segment.x0 < to)
+        .filter((segment) => {
+          const center = (segment.x0 + segment.x1) / 2;
+          return center >= from && center < to;
+        })
         .map((segment) => segment.text)
         .join(" "),
     );
   const code = between(columns.code, columns.description);
-  const description = between(columns.description, columns.qty);
+  const descriptionEnd =
+    columns.department > columns.description && columns.department < columns.qty
+      ? columns.department
+      : columns.qty;
+  const description = between(columns.description, descriptionEnd);
   const qtyText = between(columns.qty, columns.uom);
   const uom = between(columns.uom, columns.unitPrice);
   const priceText = between(columns.unitPrice, columns.amount);
@@ -276,7 +295,7 @@ function parseItems(lines: TextLine[]): { items: ExtractedItem[]; start: number;
   const hasCode = /(code|part\s*no|sku|item\s*(?:no|number))/i.test(header);
   const columns = hasCode && hasPrice ? findItemColumns(lines, start) : null;
 
-  const rows: Array<{ item: ExtractedItem; after: number }> = [];
+  const rows: ExtractedItem[] = [];
   let pending: string[] = [];
   let end = texts.length;
   for (let i = start + 1; i < texts.length; i++) {
@@ -285,32 +304,44 @@ function parseItems(lines: TextLine[]): { items: ExtractedItem[]; start: number;
       end = i;
       break;
     }
+    if (rows.length && HEADER_RE.test(text) && HEADER_QTY_RE.test(text)) continue;
+    if (!rows.length && /^(?:no\b|(?:excl|incl)\.?\s*vat\b)/i.test(text)) continue;
     const row = columns
       ? parsePositionedRow(lines[i] ?? { segments: [] }, columns)
       : parseRow(text, hasPrice, hasCode);
     if (row) {
-      // Tall rows print their numbers level with the middle of a wrapped description, so the
-      // description's first lines arrive before the row and as many again arrive after it.
       const before = pending;
       pending = [];
-      row.item.description = clean([...before, row.item.description].join(" "));
-      rows.push({ item: row.item, after: before.length });
+      if (rows.length && before.length) {
+        const previous = rows[rows.length - 1];
+        if (previous) previous.description = clean(`${previous.description} ${before.join(" ")}`);
+        row.item.description = clean(row.item.description);
+      } else {
+        row.item.description = clean([...before, row.item.description].join(" "));
+      }
+      rows.push(row.item);
       continue;
     }
-    const last = rows[rows.length - 1];
-    if (last && last.after > 0) {
-      last.item.description = clean(`${last.item.description} ${text}`);
-      last.after -= 1;
-    } else {
-      pending.push(text);
-    }
+    const continuation = columns
+      ? clean(
+          (lines[i]?.segments ?? [])
+            .filter(
+              (segment) =>
+                (segment.x0 + segment.x1) / 2 >= columns.description &&
+                (segment.x0 + segment.x1) / 2 <
+                  (columns.department > columns.description ? columns.department : columns.qty),
+            )
+            .map((segment) => segment.text)
+            .join(" "),
+        )
+      : text;
+    if (continuation) pending.push(continuation);
   }
   // Text left over after the last row belongs to it.
   const last = rows[rows.length - 1];
-  if (last && pending.length)
-    last.item.description = clean(`${last.item.description} ${pending.join(" ")}`);
+  if (last && pending.length) last.description = clean(`${last.description} ${pending.join(" ")}`);
   return {
-    items: rows.map((r) => r.item).filter((item) => item.description || item.code),
+    items: rows.filter((item) => item.description || item.code),
     start,
     end,
   };
@@ -449,7 +480,9 @@ export function parseDocument(
       if (email.toLowerCase() !== own.email.toLowerCase()) fields.customerEmail = email;
     } else if (/^(?:attn|attention|contact\s*person|kind\s*attn)/i.test(line)) {
       fields.customerAttention = clean(line.replace(/^[a-z\s.]+[:\-–]?\s*/i, ""));
-    } else if (/^(?:tel|phone|mob(?:ile)?|contact)\b/i.test(line)) {
+    } else if (
+      /^(?:(?:buyer|customer|client)\s*)?(?:tel|phone|mob(?:ile)?|contact)\b/i.test(line)
+    ) {
       const phone = /\+?\d[\d\s\-()]{6,}\d/.exec(line)?.[0] ?? "";
       if (phone && norm(phone) !== norm(own.phone)) fields.customerPhone = clean(phone);
     } else if (index === 0) {
