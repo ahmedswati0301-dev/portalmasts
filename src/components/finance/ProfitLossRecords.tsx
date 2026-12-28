@@ -1,6 +1,16 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Eye, FilePlus2, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import {
+  Download,
+  Eye,
+  FilePlus2,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, Field, SectionCard } from "@/components/common/ui";
 import {
@@ -58,6 +68,222 @@ type EditorDraft = Omit<ProfitLossRecordDraft, "invoiceAmount" | "costItems"> & 
   invoiceAmount: string;
   costItems: CostDraft[];
 };
+
+type ImportRow = {
+  key: string;
+  draft: ProfitLossRecordDraft;
+};
+
+const PROFIT_LOSS_IMPORT_HEADERS = [
+  "Invoice Number",
+  "Invoice Date",
+  "Customer Name",
+  "Customer TRN",
+  "PO Number",
+  "Invoice Amount",
+  "Payment Status",
+  "Cost 1 Label",
+  "Cost 1 Amount",
+  "Cost 2 Label",
+  "Cost 2 Amount",
+  "Cost 3 Label",
+  "Cost 3 Amount",
+];
+
+function normalizeKey(value: string) {
+  return value.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function normalizeInvoiceNumber(value: string) {
+  return value.trim().toLocaleLowerCase();
+}
+
+function getRecordValue(record: Record<string, unknown>, ...keys: string[]) {
+  const normalizedEntries = new Map(
+    Object.entries(record).map(([key, value]) => [normalizeKey(key), value]),
+  );
+  for (const key of keys) {
+    const value = normalizedEntries.get(normalizeKey(key));
+    if (value !== undefined && value !== null) return String(value);
+  }
+  return "";
+}
+
+function parseCsvLine(line: string) {
+  const values: string[] = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+    if (character === '"') {
+      if (quoted && line[index + 1] === '"') {
+        value += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (character === "," && !quoted) {
+      values.push(value);
+      value = "";
+    } else {
+      value += character;
+    }
+  }
+  values.push(value);
+  return values;
+}
+
+function parseCsv(text: string) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length < 2) return [];
+  const headers = parseCsvLine(lines[0]);
+  return lines.slice(1).map((line) => {
+    const values = parseCsvLine(line);
+    return Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""]));
+  });
+}
+
+function parseNonNegativeNumber(value: string, label: string) {
+  const amount = Number(value);
+  if (!value.trim() || !Number.isFinite(amount) || amount < 0) {
+    throw new Error(`${label} must be a non-negative number.`);
+  }
+  return amount;
+}
+
+function parseImportRecord(record: Record<string, unknown>): ProfitLossRecordDraft {
+  const invoiceNumber = getRecordValue(record, "Invoice Number", "invoiceNumber");
+  const invoiceDate = getRecordValue(record, "Invoice Date", "invoiceDate");
+  const customerName = getRecordValue(record, "Customer Name", "customerName");
+  const invoiceAmountValue = getRecordValue(record, "Invoice Amount", "invoiceAmount");
+  if (!invoiceNumber) throw new Error("Invoice Number is required.");
+  if (!invoiceDate) throw new Error(`Invoice Date is required for ${invoiceNumber}.`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(invoiceDate)) {
+    throw new Error(`Invoice Date for ${invoiceNumber} must use YYYY-MM-DD.`);
+  }
+  if (!customerName) throw new Error(`Customer Name is required for ${invoiceNumber}.`);
+
+  const statusValue = getRecordValue(record, "Payment Status", "paymentStatus").toLocaleLowerCase();
+  const paymentStatus = isProfitLossPaymentStatus(statusValue) ? statusValue : "unpaid";
+  const rawCosts =
+    record.costItems && Array.isArray(record.costItems)
+      ? record.costItems
+      : [1, 2, 3].map((index) => ({
+          label: getRecordValue(record, `Cost ${index} Label`, `cost${index}Label`),
+          amount: getRecordValue(record, `Cost ${index} Amount`, `cost${index}Amount`),
+        }));
+  const costItems = rawCosts
+    .filter((item) => {
+      if (typeof item !== "object" || item === null) return false;
+      const cost = item as Record<string, unknown>;
+      return (
+        getRecordValue(cost, "label") !== "" ||
+        getRecordValue(cost, "amount") !== ""
+      );
+    })
+    .map((item) => {
+      const cost = item as Record<string, unknown>;
+      const label = getRecordValue(cost, "label", "Cost Label");
+      const amountValue = getRecordValue(cost, "amount", "Cost Amount");
+      if (!label) throw new Error(`Cost Label is required for ${invoiceNumber}.`);
+      return {
+        label,
+        amount: parseNonNegativeNumber(amountValue, `Cost amount for ${invoiceNumber}`),
+      };
+    });
+  if (costItems.length === 0) throw new Error(`At least one cost is required for ${invoiceNumber}.`);
+
+  return {
+    paymentStatus,
+    customerName,
+    customerTrn: getRecordValue(record, "Customer TRN", "customerTrn"),
+    invoiceNumber,
+    poNumber: getRecordValue(record, "PO Number", "poNumber"),
+    invoiceDate,
+    invoiceAmount: parseNonNegativeNumber(
+      invoiceAmountValue,
+      `Invoice amount for ${invoiceNumber}`,
+    ),
+    linkedInvoiceId: null,
+    costItems,
+  };
+}
+
+function parseProfitLossImport(text: string, fileName: string) {
+  const lowerName = fileName.toLocaleLowerCase();
+  let records: Record<string, unknown>[];
+  if (lowerName.endsWith(".json")) {
+    const parsed: unknown = JSON.parse(text);
+    records =
+      Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>[])
+        : typeof parsed === "object" &&
+            parsed !== null &&
+            "records" in parsed &&
+            Array.isArray((parsed as { records?: unknown }).records)
+          ? ((parsed as { records: Record<string, unknown>[] }).records)
+          : [];
+  } else {
+    records = parseCsv(text);
+  }
+  if (records.length === 0) throw new Error("The import file contains no records.");
+  return records.map(parseImportRecord);
+}
+
+function downloadTextFile(fileName: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadCsvTemplate() {
+  const example = [
+    "INV-001",
+    "2026-12-28",
+    "Example Customer",
+    "",
+    "PO-001",
+    "1000",
+    "unpaid",
+    "Product cost",
+    "800",
+    "",
+    "",
+    "",
+    "",
+  ];
+  downloadTextFile(
+    "profit-loss-import-template.csv",
+    `${PROFIT_LOSS_IMPORT_HEADERS.join(",")}\n${example.join(",")}\n`,
+    "text/csv;charset=utf-8",
+  );
+}
+
+function downloadJsonTemplate() {
+  downloadTextFile(
+    "profit-loss-import-template.json",
+    JSON.stringify(
+      [
+        {
+          invoiceNumber: "INV-001",
+          invoiceDate: "2026-12-28",
+          customerName: "Example Customer",
+          customerTrn: "",
+          poNumber: "PO-001",
+          invoiceAmount: 1000,
+          paymentStatus: "unpaid",
+          costItems: [{ label: "Product cost", amount: 800 }],
+        },
+      ],
+      null,
+      2,
+    ),
+    "application/json",
+  );
+}
 
 function isProfitLossPaymentStatus(value: string): value is ProfitLossPaymentStatus {
   return PROFIT_LOSS_PAYMENT_STATUSES.some((status) => status === value);
@@ -165,10 +391,81 @@ export function ProfitLossRecords() {
   const remove = useDeleteProfitLossRecord();
   const [editorOpen, setEditorOpen] = useState(false);
   const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importRows, setImportRows] = useState<ImportRow[]>([]);
+  const [importing, setImporting] = useState(false);
+  const [importDuplicateNumbers, setImportDuplicateNumbers] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState<EditorDraft>(() => emptyDraft());
   const [viewing, setViewing] = useState<ProfitLossRecord | null>(null);
   const [deleting, setDeleting] = useState<ProfitLossRecord | null>(null);
   const invoiceSources = useProfitLossInvoiceSources(sourcePickerOpen);
+
+  const isImportDuplicate = (draft: ProfitLossRecordDraft) => {
+    const number = normalizeInvoiceNumber(draft.invoiceNumber);
+    const repeatedInFile =
+      importRows.filter(
+        (row) => normalizeInvoiceNumber(row.draft.invoiceNumber) === number,
+      ).length > 1;
+    return (
+      repeatedInFile ||
+      (records.data ?? []).some(
+        (record) => normalizeInvoiceNumber(record.invoiceNumber) === number,
+      )
+    );
+  };
+
+  const handleImportFile = async (file: File) => {
+    try {
+      const drafts = parseProfitLossImport(await file.text(), file.name);
+      const seen = new Set<string>();
+      const uploadedDuplicateNumbers = new Set<string>();
+      drafts.forEach((draft) => {
+        const number = normalizeInvoiceNumber(draft.invoiceNumber);
+        if (seen.has(number)) uploadedDuplicateNumbers.add(number);
+        seen.add(number);
+      });
+      const existingNumbers = new Set(
+        (records.data ?? []).map((record) => normalizeInvoiceNumber(record.invoiceNumber)),
+      );
+      const matchedExistingNumbers = new Set(
+        drafts
+          .map((draft) => normalizeInvoiceNumber(draft.invoiceNumber))
+          .filter((number) => existingNumbers.has(number)),
+      );
+      setImportDuplicateNumbers(new Set([...uploadedDuplicateNumbers, ...matchedExistingNumbers]));
+      setImportRows(
+        drafts.map((draft) => ({
+          key: crypto.randomUUID(),
+          draft,
+        })),
+      );
+    } catch (error) {
+      setImportRows([]);
+      setImportDuplicateNumbers(new Set());
+      toast.error(getErrorMessage(error, "The import file could not be read."));
+    }
+  };
+
+  const handleImportRecords = async () => {
+    const rowsToImport = importRows.filter((row) => !isImportDuplicate(row.draft));
+    if (rowsToImport.length === 0) {
+      toast.error("No non-duplicate records are available to import.");
+      return;
+    }
+    setImporting(true);
+    try {
+      for (const row of rowsToImport) await save.mutateAsync(row.draft);
+      toast.success(
+        `${rowsToImport.length} Profit & Loss ${rowsToImport.length === 1 ? "record" : "records"} imported.`,
+      );
+      setImportOpen(false);
+      setImportRows([]);
+    } catch (error) {
+      toast.error(getErrorMessage(error, "The import could not be completed."));
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const openNewRecord = () => {
     setDraft(emptyDraft());
@@ -271,6 +568,9 @@ export function ProfitLossRecords() {
             <Button type="button" onClick={openNewRecord}>
               <Plus /> Add Record
             </Button>
+            <Button type="button" variant="outline" onClick={() => setImportOpen(true)}>
+              <Upload /> Import
+            </Button>
             <Button type="button" variant="outline" onClick={() => setSourcePickerOpen(true)}>
               <FilePlus2 /> From Saved Invoice
             </Button>
@@ -332,6 +632,11 @@ export function ProfitLossRecords() {
                     <td className="px-3 py-2.5 font-semibold text-navy">
                       <div className="flex items-center gap-2">
                         <span>{record.invoiceNumber}</span>
+                        {importDuplicateNumbers.has(normalizeInvoiceNumber(record.invoiceNumber)) && (
+                          <span className="inline-flex shrink-0 items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold uppercase leading-3 text-amber-700">
+                            Duplicate
+                          </span>
+                        )}
                         {isProfitLossRecordNewlyAdded(record.newlyAddedAt) && (
                           <span
                             aria-label="Newly added"
@@ -439,6 +744,128 @@ export function ProfitLossRecords() {
           </div>
         )}
       </SectionCard>
+
+      <Dialog
+        open={importOpen}
+        onOpenChange={(open) => {
+          setImportOpen(open);
+          if (!open) setImportRows([]);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Import Profit & Loss records</DialogTitle>
+            <DialogDescription>
+              Download a template, add your records, then upload CSV or JSON. Duplicate invoice
+              numbers are identified and are not imported.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={downloadCsvTemplate}>
+              <Download /> CSV Template
+            </Button>
+            <Button type="button" variant="outline" onClick={downloadJsonTemplate}>
+              <Download /> JSON Template
+            </Button>
+          </div>
+
+          <div className="space-y-2">
+            <Field label="Import file" htmlFor="profit-loss-import-file">
+              <Input
+                id="profit-loss-import-file"
+                type="file"
+                accept=".csv,.json,text/csv,application/json"
+                disabled={importing}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void handleImportFile(file);
+                }}
+              />
+            </Field>
+            <p className="text-xs text-muted-foreground">
+              CSV or JSON only. Payment status can be paid, unpaid, or processing.
+            </p>
+          </div>
+
+          {importRows.length > 0 && (
+            <div className="overflow-x-auto rounded-md border border-border">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead className="bg-muted text-left">
+                  <tr>
+                    <th className="px-3 py-2">Invoice</th>
+                    <th className="px-3 py-2">Customer</th>
+                    <th className="px-3 py-2">Date</th>
+                    <th className="px-3 py-2 text-right">Amount</th>
+                    <th className="px-3 py-2">Costs</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {importRows.map((row) => {
+                    const duplicate = isImportDuplicate(row.draft);
+                    return (
+                      <tr key={row.key} className="border-t border-border">
+                        <td className="px-3 py-2 font-semibold">{row.draft.invoiceNumber}</td>
+                        <td className="px-3 py-2">{row.draft.customerName}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{row.draft.invoiceDate}</td>
+                        <td className="px-3 py-2 text-right">
+                          {formatMoney(row.draft.invoiceAmount, "AED")}
+                        </td>
+                        <td className="max-w-64 truncate px-3 py-2">
+                          {row.draft.costItems.map((cost) => cost.label).join(", ")}
+                        </td>
+                        <td className="px-3 py-2">
+                          {duplicate ? (
+                            <span className="inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700">
+                              Duplicate
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Ready</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setImportRows((current) =>
+                                current.filter((currentRow) => currentRow.key !== row.key),
+                              )
+                            }
+                          >
+                            <Trash2 /> Remove
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setImportOpen(false)}
+              disabled={importing}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleImportRecords()}
+              disabled={importing || importRows.length === 0}
+            >
+              {importing ? "Importing…" : "Import records"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={sourcePickerOpen} onOpenChange={setSourcePickerOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
