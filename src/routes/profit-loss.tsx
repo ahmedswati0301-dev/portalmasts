@@ -12,7 +12,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Bar,
   CartesianGrid,
@@ -49,6 +49,9 @@ import { downloadBlob } from "@/services/pdf/generate";
 import { ProfitLossRecords } from "@/components/finance/ProfitLossRecords";
 
 export const Route = createFileRoute("/profit-loss")({
+  validateSearch: (search: Record<string, unknown>): { section?: "invoices" } => {
+    return search["section"] === "invoices" ? { section: "invoices" } : {};
+  },
   head: () => ({
     meta: [
       { title: "Profit & Loss — Document Studio" },
@@ -189,6 +192,7 @@ function PnlMetricCard({
 }
 
 function ProfitLossPage() {
+  const { section } = Route.useSearch();
   const financials = useFinancials();
   const settings = useSettings();
   const [month, setMonth] = useState(() => monthKey(todayIso()));
@@ -196,6 +200,18 @@ function ProfitLossPage() {
   const [periodMode, setPeriodMode] = useState<"month" | "year" | "custom" | "all">("month");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
+
+  useEffect(() => {
+    if (section !== "invoices") return;
+
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById("profit-loss-invoices")
+        ?.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [section]);
 
   const currency = settings.data?.currency ?? "AED";
   const all = financials.data ?? [];
@@ -659,7 +675,8 @@ function ProfitLossPage() {
         </SectionCard>
       </div>
 
-      <SectionCard title={`Invoices · ${period}`}>
+      <div id="profit-loss-invoices" className="scroll-mt-24">
+        <SectionCard title={`Invoices · ${period}`}>
         {rows.length === 0 ? (
           <EmptyState>No invoices in this period.</EmptyState>
         ) : (
@@ -726,7 +743,8 @@ function ProfitLossPage() {
             </table>
           </div>
         )}
-      </SectionCard>
+        </SectionCard>
+      </div>
 
       <ProfitLossRecords />
     </div>

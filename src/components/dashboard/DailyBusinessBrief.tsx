@@ -46,7 +46,6 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [today, setToday] = useState(() => todayIso());
   const collapseTimerRef = useRef<number | null>(null);
-  const hoverOpenTimerRef = useRef<number | null>(null);
   const grnQuery = useGrnInvoiceTracker();
   const invoicesQuery = useProfitLossRecords();
   const refetchGrn = grnQuery.refetch;
@@ -67,22 +66,6 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
     }
   }, []);
 
-  const clearHoverOpenTimer = useCallback(() => {
-    if (hoverOpenTimerRef.current !== null) {
-      window.clearTimeout(hoverOpenTimerRef.current);
-      hoverOpenTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleHoverOpen = useCallback(() => {
-    clearHoverOpenTimer();
-    hoverOpenTimerRef.current = window.setTimeout(() => {
-      setMinimized(false);
-      setCapsuleVisible(false);
-      hoverOpenTimerRef.current = null;
-    }, 550);
-  }, [clearHoverOpenTimer]);
-
   const scheduleCollapse = useCallback(() => {
     clearCollapseTimer();
     collapseTimerRef.current = window.setTimeout(() => {
@@ -95,9 +78,8 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
   useEffect(
     () => () => {
       clearCollapseTimer();
-      clearHoverOpenTimer();
     },
-    [clearCollapseTimer, clearHoverOpenTimer],
+    [clearCollapseTimer],
   );
 
   const refreshForNewDay = useCallback(() => {
@@ -429,16 +411,17 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
           {...controlDrag.handlers}
           style={controlDrag.style}
           onClick={() => setCapsuleVisible(true)}
-          onMouseEnter={() => {
-            setCapsuleVisible(true);
-            scheduleHoverOpen();
-          }}
-          onMouseLeave={clearHoverOpenTimer}
+          onMouseEnter={() => setCapsuleVisible(true)}
           aria-label="Show daily follow-ups"
           data-floating-control="followUps"
           title="Show daily follow-ups"
-          className="group fixed bottom-32 right-0 z-30 grid size-11 touch-none cursor-grab place-items-center overflow-hidden rounded-l-xl border border-r-0 border-white/20 bg-gradient-to-r from-[#102A56] to-[#0A7166] text-white shadow-lg transition-all duration-300 hover:-translate-x-1 hover:shadow-[0_12px_32px_rgba(16,42,86,0.45)] active:cursor-grabbing"
+          className={`group fixed bottom-32 right-0 z-30 grid size-11 touch-none cursor-grab place-items-center rounded-l-xl border border-r-0 border-white/20 text-white shadow-lg transition-all duration-300 hover:-translate-x-1 hover:shadow-[0_12px_32px_rgba(16,42,86,0.45)] active:cursor-grabbing ${openCount > 0 ? "follow-up-alert-capsule" : "bg-gradient-to-r from-[#102A56] to-[#0A7166]"}`}
         >
+          {openCount > 0 && (
+            <span className="absolute -right-0.5 -top-2 z-20 grid min-w-5 origin-bottom rounded-full border-2 border-white bg-rose-500 px-1 text-center text-[9px] font-black leading-[18px] text-white shadow-[0_4px_12px_rgba(225,29,72,.55)]">
+              {openCount > 99 ? "99+" : openCount}
+            </span>
+          )}
           <span className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(103,232,249,0.45),transparent_58%)] opacity-70" />
           <ChevronLeft className="relative size-5 transition-transform duration-300 group-hover:-translate-x-0.5" aria-hidden="true" />
         </button>
@@ -458,16 +441,19 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
         }
         onMouseEnter={() => {
           clearCollapseTimer();
-          scheduleHoverOpen();
         }}
         onMouseLeave={() => {
-          clearHoverOpenTimer();
           setCapsuleVisible(false);
         }}
         data-floating-control="followUps"
         title="Drag vertically to reposition"
-        className="group fixed bottom-32 right-0 z-30 inline-flex h-11 touch-none cursor-grab items-center gap-2 overflow-hidden rounded-l-full rounded-r-none border border-r-0 border-white/15 bg-gradient-to-r from-[#102A56] to-[#0A7166] px-3 text-xs font-semibold text-white shadow-lg transition-all duration-300 hover:-translate-x-1.5 hover:pr-4 hover:shadow-[0_14px_38px_rgba(16,42,86,0.48)] active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+        className={`group fixed bottom-32 right-0 z-30 inline-flex h-11 touch-none cursor-grab items-center gap-2 rounded-l-full rounded-r-none border border-r-0 border-white/15 px-3 text-xs font-semibold text-white shadow-lg transition-all duration-300 hover:-translate-x-1.5 hover:pr-4 hover:shadow-[0_14px_38px_rgba(16,42,86,0.48)] active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${openCount > 0 ? "follow-up-alert-capsule" : "bg-gradient-to-r from-[#102A56] to-[#0A7166]"}`}
       >
+        {openCount > 0 && (
+          <span className="absolute -right-0.5 -top-2.5 z-20 grid min-w-5 origin-bottom rounded-full border-2 border-white bg-rose-500 px-1 text-center text-[9px] font-black leading-[18px] text-white shadow-[0_4px_12px_rgba(225,29,72,.55)] animate-[bounce_1.8s_ease-in-out_infinite]">
+            {openCount > 99 ? "99+" : openCount}
+          </span>
+        )}
         <span className="absolute inset-y-0 left-0 w-16 -translate-x-20 skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-52" />
         {openCount > 0 ? (
           <CircleAlert className="relative size-3.5 text-amber-200 transition-transform duration-300 group-hover:scale-110" aria-hidden="true" />

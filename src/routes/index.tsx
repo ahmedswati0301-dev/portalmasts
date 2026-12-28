@@ -107,8 +107,8 @@ function DashboardMetricCard({
   value: string;
   caption: string;
   icon: LucideIcon;
-  to: "/quotation" | "/delivery-note" | "/tax-invoice" | "/history";
-  search?: { type: "tax_invoice" };
+  to: "/quotation" | "/delivery-note" | "/tax-invoice" | "/history" | "/profit-loss";
+  search?: { type: "tax_invoice" } | { section: "invoices" };
   accent?: "orange" | "blue" | "teal" | "violet" | "green" | "red";
 }) {
   const palettes = {
@@ -138,7 +138,12 @@ function DashboardMetricCard({
     },
   } as const;
   const palette = palettes[accent];
-  const linkProps = to === "/history" && search ? { to, search } : { to };
+  const linkProps =
+    to === "/history" && search && "type" in search
+      ? { to, search }
+      : to === "/profit-loss" && search && "section" in search
+        ? { to, search }
+        : { to };
 
   return (
     <Link
@@ -741,8 +746,8 @@ function Dashboard() {
           value={profitLossRecords.data === undefined ? "—" : String(profitLossRecords.data.length)}
           caption="Saved P&L invoice records"
           icon={Receipt}
-          to="/history"
-          search={{ type: "tax_invoice" }}
+          to="/profit-loss"
+          search={{ section: "invoices" }}
           accent="teal"
         />
       </div>
