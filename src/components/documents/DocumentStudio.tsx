@@ -50,7 +50,7 @@ import {
   mapPurchaseOrderToDocument,
   purchaseOrderPrintedTotalWarning,
 } from "@/services/purchaseOrders";
-import type { PurchaseOrderData } from "@/types";
+import type { DocumentDraft, PurchaseOrderData } from "@/types";
 import { downloadBlob, pdfFileName, renderDocumentPdf } from "@/services/pdf/generate";
 import { DOC_LABELS, DOC_ROUTES, DOC_TYPES, type DocType, type DocumentRecord } from "@/types";
 import { DocumentForm } from "./DocumentForm";
@@ -59,8 +59,17 @@ import { ExistingDataDialog } from "./ExistingDataDialog";
 import { ExtractionDialog } from "./ExtractionDialog";
 import { LivePreview } from "./LivePreview";
 import { pdfFooterLabel, type DocumentTemplateStyle } from "./templates";
+import { storage } from "@/services/storage";
 
 const ICONS = { quotation: FileText, delivery_note: Truck, tax_invoice: Receipt } as const;
+
+async function storeRecentEdit(draft: DocumentDraft) {
+  await storage.recentEdits.upsert(draft);
+  const recent = (await storage.recentEdits.list()).sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt),
+  );
+  await Promise.all(recent.slice(15).map((oldDraft) => storage.recentEdits.remove(oldDraft.id)));
+}
 
 export function DocumentStudio({ type, id }: { type: DocType; id: string | undefined }) {
   const settings = useSettings();
@@ -193,13 +202,15 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   const persistDraft = useCallback(
     (current: DocumentRecord) => {
       setAutosaveStatus("saving");
+      const draft = {
+        id: current.id,
+        type: current.type,
+        document: current,
+        updatedAt: new Date().toISOString(),
+      };
+      void storeRecentEdit(draft);
       saveDraftMutation.mutate(
-        {
-          id: current.id,
-          type: current.type,
-          document: current,
-          updatedAt: new Date().toISOString(),
-        },
+        draft,
         {
           onSuccess: () => setAutosaveStatus("saved"),
           onError: (error) => {
@@ -225,7 +236,21 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   useEffect(() => {
     const flushDraft = () => {
       if (dirtyRef.current && documentRef.current) {
-        persistDraftRef.current(documentRef.current);
+        const current = documentRef.current;
+        const draft = {
+          id: current.id,
+          type: current.type,
+          document: current,
+          updatedAt: new Date().toISOString(),
+        };
+        void (async () => {
+          await storage.drafts.upsert(draft);
+          const recent = (await storage.drafts.list()).sort((a, b) =>
+            b.updatedAt.localeCompare(a.updatedAt),
+          );
+          await Promise.all(recent.slice(15).map((oldDraft) => storage.drafts.remove(oldDraft.id)));
+          await storeRecentEdit(draft);
+        })();
       }
     };
     window.addEventListener("pagehide", flushDraft);
@@ -405,6 +430,12 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
           setDirty(false);
           setAutosaveStatus("idle");
           removeDraft.mutate(saved.id);
+          void storeRecentEdit({
+            id: saved.id,
+            type: saved.type,
+            document: saved,
+            updatedAt: new Date().toISOString(),
+          });
           setLoadedFor(saved.id);
           void navigate({ to: DOC_ROUTES[type], search: { id: saved.id }, replace: true });
           toast.success(`${label} ${saved.number} saved.`);
@@ -415,6 +446,10 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
   };
 
   const makePdf = async () => {
+    const finalized = (doc.status ?? "finalized") === "finalized";
+    if (doc.type === "tax_invoice" && finalized && (!isSaved || dirty)) {
+      throw new Error("Save this finalized invoice before downloading or printing its PDF.");
+    }
     if (!pageRef.current) throw new Error("Preview not ready");
     return renderDocumentPdf(pageRef.current, { footerLabel: pdfFooterLabel(doc) });
   };
@@ -423,8 +458,8 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
     setPdfBusy(true);
     try {
       downloadBlob(await makePdf(), pdfFileName(doc.number));
-    } catch {
-      toast.error("The PDF could not be created. Please try again.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The PDF could not be created. Please try again.");
     } finally {
       setPdfBusy(false);
     }
@@ -453,9 +488,9 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
           "PDF downloaded, but your browser blocked WhatsApp Web. Allow pop-ups and try again.",
         );
       }
-    } catch {
+    } catch (error) {
       whatsappTab?.close();
-      toast.error("The PDF could not be created. Please try again.");
+      toast.error(error instanceof Error ? error.message : "The PDF could not be created. Please try again.");
     } finally {
       setPdfBusy(false);
     }
@@ -472,9 +507,9 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
         toast.error(
           "Your browser blocked the new tab. Allow pop-ups for this site, or use Download PDF.",
         );
-    } catch {
+    } catch (error) {
       tab?.close();
-      toast.error("The PDF could not be created. Please try again.");
+      toast.error(error instanceof Error ? error.message : "The PDF could not be created. Please try again.");
     } finally {
       setPdfBusy(false);
     }

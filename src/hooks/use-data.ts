@@ -248,7 +248,14 @@ export function useSaveAppPreferences() {
 export function useSaveDocumentDraft() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (draft: DocumentDraft) => storage.drafts.upsert(draft),
+    mutationFn: async (draft: DocumentDraft) => {
+      await storage.drafts.upsert(draft);
+      const recent = (await storage.drafts.list()).sort((a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt),
+      );
+      await Promise.all(recent.slice(15).map((oldDraft) => storage.drafts.remove(oldDraft.id)));
+      return draft;
+    },
     onSuccess: () => client.invalidateQueries({ queryKey: keys.drafts }),
   });
 }

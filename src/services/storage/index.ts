@@ -144,6 +144,7 @@ export const storage: {
   activity: CollectionStore<ActivityEntry>;
   preferences: SingletonStore<AppPreferences>;
   drafts: CollectionStore<DocumentDraft>;
+  recentEdits: CollectionStore<DocumentDraft>;
   versions: CollectionStore<DocumentVersion>;
   notifications: CollectionStore<AppNotification>;
   dailyTaskNotifications: DailyTaskNotificationStore;
@@ -180,6 +181,7 @@ export const storage: {
     dailyFollowUpChecklists: {},
   }),
   drafts: createLocalCollection<DocumentDraft>("ds.document-drafts"),
+  recentEdits: createLocalCollection<DocumentDraft>("ds.recent-document-edits"),
   versions: createLocalCollection<DocumentVersion>("ds.document-versions"),
   notifications: createLocalCollection<AppNotification>("ds.notifications"),
   dailyTaskNotifications: supabaseDailyTaskNotificationStore,
