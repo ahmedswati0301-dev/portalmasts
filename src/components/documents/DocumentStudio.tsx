@@ -663,6 +663,16 @@ export function DocumentStudio({ type, id }: { type: DocType; id: string | undef
           isSaved={isSaved}
           saveUnavailable={!!invoiceStorageError}
           fitOnePage={fitOnePage}
+          existingNumbers={[
+            ...(documents.data ?? [])
+              .filter((document) => document.id !== doc.id)
+              .map((document) => document.number),
+            ...(drafts.data ?? [])
+              .filter(
+                (draft) => draft.type === type && draft.document.id !== doc.id,
+              )
+              .map((draft) => draft.document.number),
+          ]}
           onChange={change}
           onFitOnePageChange={setFitOnePage}
           template={template}

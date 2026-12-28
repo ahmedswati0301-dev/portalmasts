@@ -30,6 +30,7 @@ import {
   documentSerial,
   formatDocumentNumber,
   isDocumentNumberForDate,
+  nextDocumentNumber,
 } from "@/services/document-numbering";
 import { blankItem } from "@/services/documents";
 import type { DocumentRecord, LineItem, Party } from "@/types";
@@ -58,6 +59,7 @@ interface Props {
   saveUnavailable?: boolean;
   fitOnePage: boolean;
   template: DocumentTemplateStyle;
+  existingNumbers?: string[];
   onChange: (patch: Partial<DocumentRecord>) => void;
   onFitOnePageChange: (fit: boolean) => void;
   onTemplateChange: (template: DocumentTemplateStyle) => void;
@@ -70,6 +72,7 @@ export function DocumentForm({
   saveUnavailable = false,
   fitOnePage,
   template,
+  existingNumbers = [],
   onChange,
   onFitOnePageChange,
   onTemplateChange,
@@ -78,6 +81,7 @@ export function DocumentForm({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [marginPercent, setMarginPercent] = useState("");
   const [marginItemIds, setMarginItemIds] = useState<Set<string>>(() => new Set());
+  const [serialFocused, setSerialFocused] = useState(false);
   const [serialDraft, setSerialDraft] = useState(() => {
     const serial = documentSerial(doc.number);
     return serial === null ? "" : String(serial).padStart(5, "0");
@@ -123,6 +127,16 @@ export function DocumentForm({
   };
   const currentSerial = documentSerial(doc.number);
   const numberMatchesDate = isDocumentNumberForDate(doc.type, doc.date, doc.number);
+  const suggestedNumber = (() => {
+    try {
+      return nextDocumentNumber(doc.type, doc.date, existingNumbers);
+    } catch {
+      return null;
+    }
+  })();
+  const duplicateNumber = existingNumbers.some(
+    (number) => number.trim().toLowerCase() === doc.number.trim().toLowerCase(),
+  );
 
   useEffect(() => {
     const serial = documentSerial(doc.number);
@@ -177,21 +191,51 @@ export function DocumentForm({
                 : "The format is fixed; only the five serial digits can be edited."
             }
           >
-            <div className="flex items-center gap-2">
-              <span className="shrink-0 rounded-md border border-input bg-muted px-2 py-2 font-mono text-xs text-muted-foreground">
-                {documentNumberPrefix(doc.type, doc.date)}
-              </span>
-              <Input
-                id="doc-number"
-                aria-label={`${NUMBER_LABEL[doc.type]} serial digits`}
-                inputMode="numeric"
-                maxLength={5}
-                value={serialDraft}
-                onChange={(e) => changeSerial(e.target.value)}
-                onBlur={commitSerial}
-                className="font-mono"
-              />
+            <div className="relative">
+              {serialFocused && suggestedNumber && (
+                <div className="absolute bottom-full left-0 z-20 mb-2 max-w-full">
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      onChange({ number: suggestedNumber });
+                      setSerialDraft(String(documentSerial(suggestedNumber) ?? "").padStart(5, "0"));
+                    }}
+                    className="inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-lg border border-primary/25 bg-background px-3 py-2 text-xs shadow-lg text-primary hover:bg-primary/5"
+                  >
+                    <span className="text-muted-foreground">Suggested</span>
+                    <span className="truncate font-mono font-semibold">{suggestedNumber}</span>
+                  </button>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <span className="shrink-0 rounded-md border border-input bg-muted px-2 py-2 font-mono text-xs text-muted-foreground">
+                  {documentNumberPrefix(doc.type, doc.date)}
+                </span>
+                <Input
+                  id="doc-number"
+                  aria-label={`${NUMBER_LABEL[doc.type]} serial digits`}
+                  inputMode="numeric"
+                  maxLength={5}
+                  value={serialDraft}
+                  onFocus={() => setSerialFocused(true)}
+                  onChange={(e) => {
+                    setSerialFocused(true);
+                    changeSerial(e.target.value);
+                  }}
+                  onBlur={() => {
+                    commitSerial();
+                    setSerialFocused(false);
+                  }}
+                  className="font-mono"
+                />
+              </div>
             </div>
+            {duplicateNumber && (
+              <p role="alert" className="mt-2 text-xs font-medium text-destructive">
+                This number is already used. Choose another serial number.
+              </p>
+            )}
             {!numberMatchesDate && isSaved && (
               <p className="mt-1 text-xs text-muted-foreground">
                 Saved historical number: {doc.number}. It is preserved until its date or serial is
