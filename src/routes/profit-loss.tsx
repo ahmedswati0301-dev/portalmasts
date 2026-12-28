@@ -75,6 +75,10 @@ function shiftMonth(key: string, by: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function periodYearFromMonth(key: string) {
+  return Number(key.slice(0, 4));
+}
+
 function PnlMetricCard({
   label,
   value,
@@ -188,16 +192,37 @@ function ProfitLossPage() {
   const financials = useFinancials();
   const settings = useSettings();
   const [month, setMonth] = useState(() => monthKey(todayIso()));
-  const [allTime, setAllTime] = useState(false);
+  const [year, setYear] = useState(() => periodYearFromMonth(monthKey(todayIso())));
+  const [periodMode, setPeriodMode] = useState<"month" | "year" | "custom" | "all">("month");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
 
   const currency = settings.data?.currency ?? "AED";
   const all = financials.data ?? [];
-  const rows = (allTime ? all : all.filter((r) => monthKey(r.date) === month)).sort((a, b) =>
-    b.date.localeCompare(a.date),
-  );
+  const rows = (
+    periodMode === "all"
+      ? all
+      : periodMode === "year"
+        ? all.filter((r) => r.date.slice(0, 4) === String(year))
+        : periodMode === "custom"
+          ? all.filter(
+              (r) =>
+                (!customFrom || r.date >= customFrom) && (!customTo || r.date <= customTo),
+            )
+          : all.filter((r) => monthKey(r.date) === month)
+  ).sort((a, b) => b.date.localeCompare(a.date));
   const summary = pnlSummary(rows);
-  const period = allTime ? "All time" : formatMonth(month);
-  const history = pnlByMonth(all).map((m) => ({
+  const period =
+    periodMode === "all"
+      ? "All time"
+      : periodMode === "year"
+        ? `Year ${year}`
+        : periodMode === "custom"
+          ? `${customFrom || "Start"} — ${customTo || "End"}`
+          : formatMonth(month);
+  const historySource =
+    periodMode === "year" ? all.filter((r) => r.date.slice(0, 4) === String(year)) : all;
+  const history = pnlByMonth(historySource).map((m) => ({
     name: formatMonth(m.month).replace(/(\w{3})\w* (\d+)/, "$1 $2"),
     fullMonth: formatMonth(m.month),
     Records: m.count,
@@ -222,7 +247,15 @@ function ProfitLossPage() {
       if (!settings.data) throw new Error("Company settings are not ready. Try again in a moment.");
       downloadBlob(
         await buildPnlWorkbook(rows, period, currency, settings.data),
-        `profit-loss-${allTime ? "all-time" : month}.xlsx`,
+        `profit-loss-${
+          periodMode === "all"
+            ? "all-time"
+            : periodMode === "year"
+              ? year
+              : periodMode === "custom"
+                ? "custom"
+                : month
+        }.xlsx`,
       );
     } catch {
       toast.error("The Excel file could not be created. Please try again.");
@@ -244,54 +277,92 @@ function ProfitLossPage() {
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Reporting month" htmlFor="pnl-month">
-            <Input
-              id="pnl-month"
-              type="month"
-              className="w-44 bg-card"
-              value={month}
-              onChange={(e) => {
-                if (e.target.value) {
-                  setMonth(e.target.value);
-                  setAllTime(false);
-                }
-              }}
-            />
+          <Field label="Reporting period" htmlFor="pnl-period">
+            <select
+              id="pnl-period"
+              className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+              value={periodMode}
+              onChange={(event) =>
+                setPeriodMode(event.target.value as "month" | "year" | "custom" | "all")
+              }
+            >
+              <option value="month">Monthly</option>
+              <option value="year">Yearly</option>
+              <option value="custom">Custom date range</option>
+              <option value="all">All time</option>
+            </select>
           </Field>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Previous month"
-            onClick={() => {
-              setMonth(shiftMonth(month, -1));
-              setAllTime(false);
-            }}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Next month"
-            onClick={() => {
-              setMonth(shiftMonth(month, 1));
-              setAllTime(false);
-            }}
-          >
-            <ChevronRight />
-          </Button>
-          <Button
-            variant={allTime ? "outline" : "secondary"}
-            onClick={() => {
-              setMonth(monthKey(todayIso()));
-              setAllTime(false);
-            }}
-          >
-            Current Month
-          </Button>
-          <Button variant={allTime ? "secondary" : "outline"} onClick={() => setAllTime(true)}>
-            All Time
-          </Button>
+          {periodMode === "month" && (
+            <>
+              <Field label="Month" htmlFor="pnl-month">
+                <Input
+                  id="pnl-month"
+                  type="month"
+                  className="w-44 bg-card"
+                  value={month}
+                  onChange={(e) => {
+                    if (e.target.value) setMonth(e.target.value);
+                  }}
+                />
+              </Field>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Previous month"
+                onClick={() => setMonth(shiftMonth(month, -1))}
+              >
+                <ChevronLeft />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Next month"
+                onClick={() => setMonth(shiftMonth(month, 1))}
+              >
+                <ChevronRight />
+              </Button>
+            </>
+          )}
+          {periodMode === "year" && (
+            <Field label="Year" htmlFor="pnl-year">
+              <Input
+                id="pnl-year"
+                type="number"
+                min="1900"
+                max="2100"
+                className="w-28 bg-card"
+                value={year}
+                onChange={(event) => {
+                  const nextYear = Number(event.target.value);
+                  if (Number.isInteger(nextYear) && nextYear >= 1900 && nextYear <= 2100) {
+                    setYear(nextYear);
+                  }
+                }}
+              />
+            </Field>
+          )}
+          {periodMode === "custom" && (
+            <>
+              <Field label="From" htmlFor="pnl-from">
+                <Input
+                  id="pnl-from"
+                  type="date"
+                  className="w-44 bg-card"
+                  value={customFrom}
+                  onChange={(event) => setCustomFrom(event.target.value)}
+                />
+              </Field>
+              <Field label="To" htmlFor="pnl-to">
+                <Input
+                  id="pnl-to"
+                  type="date"
+                  className="w-44 bg-card"
+                  value={customTo}
+                  onChange={(event) => setCustomTo(event.target.value)}
+                />
+              </Field>
+            </>
+          )}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={exportExcel}>
