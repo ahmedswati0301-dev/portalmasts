@@ -1,4 +1,12 @@
-import { ArrowUpRight, Bot, GripVertical, LoaderCircle, Send, Sparkles } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bot,
+  ChevronLeft,
+  GripVertical,
+  LoaderCircle,
+  Send,
+  Sparkles,
+} from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -42,7 +50,27 @@ export function PortalAssistant() {
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [capsuleVisible, setCapsuleVisible] = useState(false);
   const conversationEndRef = useRef<HTMLDivElement>(null);
+  const collapseTimerRef = useRef<number | null>(null);
+
+  const clearCollapseTimer = () => {
+    if (collapseTimerRef.current !== null) {
+      window.clearTimeout(collapseTimerRef.current);
+      collapseTimerRef.current = null;
+    }
+  };
+
+  const scheduleCollapse = () => {
+    clearCollapseTimer();
+    collapseTimerRef.current = window.setTimeout(() => {
+      setOpen(false);
+      setCapsuleVisible(false);
+      collapseTimerRef.current = null;
+    }, 2000);
+  };
+
+  useEffect(() => () => clearCollapseTimer(), []);
 
   useEffect(() => {
     conversationEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -162,23 +190,53 @@ export function PortalAssistant() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (!nextOpen) setCapsuleVisible(false);
+      }}
+    >
+      {capsuleVisible ? (
+        <DialogTrigger asChild>
+          <Button
+            type="button"
+            {...controlDrag.handlers}
+            style={controlDrag.style}
+            data-floating-control="assistant"
+            title="Drag vertically to reposition"
+            onMouseEnter={clearCollapseTimer}
+            onMouseLeave={() => {
+              if (!open) setCapsuleVisible(false);
+            }}
+            className="fixed bottom-12 right-0 z-30 h-11 touch-none cursor-grab rounded-l-full rounded-r-none border border-r-0 px-3 shadow-lg active:cursor-grabbing"
+            aria-label="Open Portal Assistant"
+          >
+            <Sparkles className="size-4" />
+            <span className="text-xs">Ask Assistant</span>
+            <GripVertical className="size-3 text-white/60" aria-hidden="true" />
+          </Button>
+        </DialogTrigger>
+      ) : (
+        <button
           type="button"
           {...controlDrag.handlers}
           style={controlDrag.style}
+          onClick={() => setCapsuleVisible(true)}
+          onMouseEnter={() => setCapsuleVisible(true)}
           data-floating-control="assistant"
-          title="Drag vertically to reposition"
-          className="fixed bottom-12 right-5 z-30 h-12 touch-none cursor-grab rounded-full px-5 shadow-lg active:cursor-grabbing"
-          aria-label="Open Portal Assistant"
+          title="Show Ask Assistant"
+          className="fixed bottom-12 right-0 z-30 grid size-11 touch-none place-items-center rounded-l-xl border border-r-0 border-white/20 bg-primary text-primary-foreground shadow-lg"
+          aria-label="Show Ask Assistant"
         >
-          <Sparkles />
-          <span>Ask Assistant</span>
-          <GripVertical className="size-3.5 text-white/60" aria-hidden="true" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <ChevronLeft className="size-5" aria-hidden="true" />
+        </button>
+      )}
+      <DialogContent
+        onMouseEnter={clearCollapseTimer}
+        onMouseLeave={scheduleCollapse}
+        className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+      >
         <DialogHeader className="border-b px-5 py-4 pr-12 text-left">
           <div className="flex items-center gap-3">
             <div className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">

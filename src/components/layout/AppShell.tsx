@@ -243,7 +243,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen w-full">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex min-h-16 flex-wrap items-center gap-3 border-b-2 border-primary bg-navy px-4 py-2 text-navy-foreground shadow-sm sm:px-6 xl:flex-nowrap xl:gap-1.5 xl:px-4">
+          <header
+            data-app-header
+            className="flex min-h-16 flex-wrap items-center gap-3 border-b-2 border-primary bg-navy px-4 py-2 text-navy-foreground shadow-sm sm:px-6 xl:flex-nowrap xl:gap-1.5 xl:px-4"
+          >
             <div className="flex min-w-0 flex-1 items-center gap-4 xl:w-[166px] xl:flex-none xl:gap-3">
               <SidebarTrigger className="text-navy-foreground hover:bg-sidebar-accent hover:text-navy-foreground" />
               <div className="min-w-0 flex-1">

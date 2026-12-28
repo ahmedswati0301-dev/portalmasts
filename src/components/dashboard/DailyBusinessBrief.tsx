@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
   CircleAlert,
   ClipboardCheck,
   CreditCard,
@@ -10,8 +11,9 @@ import {
   LoaderCircle,
   RefreshCw,
   Sparkles,
+  X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -40,8 +42,10 @@ type FollowUpItem = {
 
 export function DailyBusinessBrief({ userId }: { userId: string }) {
   const [minimized, setMinimized] = useState(false);
+  const [capsuleVisible, setCapsuleVisible] = useState(false);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [today, setToday] = useState(() => todayIso());
+  const collapseTimerRef = useRef<number | null>(null);
   const grnQuery = useGrnInvoiceTracker();
   const invoicesQuery = useProfitLossRecords();
   const refetchGrn = grnQuery.refetch;
@@ -55,10 +59,23 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
     getDailyBusinessFollowUps(grnQuery.data ?? [], invoicesQuery.data ?? [], today);
   const currency = settings.data?.currency ?? "AED";
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setMinimized(true), 5000);
-    return () => window.clearTimeout(timer);
+  const clearCollapseTimer = useCallback(() => {
+    if (collapseTimerRef.current !== null) {
+      window.clearTimeout(collapseTimerRef.current);
+      collapseTimerRef.current = null;
+    }
   }, []);
+
+  const scheduleCollapse = useCallback(() => {
+    clearCollapseTimer();
+    collapseTimerRef.current = window.setTimeout(() => {
+      setCapsuleVisible(false);
+      setMinimized(true);
+      collapseTimerRef.current = null;
+    }, 2000);
+  }, [clearCollapseTimer]);
+
+  useEffect(() => () => clearCollapseTimer(), [clearCollapseTimer]);
 
   const refreshForNewDay = useCallback(() => {
     const currentDay = todayIso();
@@ -164,14 +181,12 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
   const panel = (
     <section
       aria-labelledby="daily-follow-up-title"
-      data-floating-control="followUps"
-      style={controlDrag.style}
-      className="fixed bottom-32 right-3 z-30 flex max-h-[calc(100dvh-9rem)] w-[calc(100vw-1.5rem)] max-w-[440px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white text-slate-900 shadow-[0_24px_80px_rgba(10,25,55,0.3)] sm:right-6"
+      onMouseEnter={clearCollapseTimer}
+      onMouseLeave={scheduleCollapse}
+      className="fixed bottom-32 right-3 top-[120px] z-30 flex w-[calc(100vw-1.5rem)] max-w-[440px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white text-slate-900 shadow-[0_24px_80px_rgba(10,25,55,0.3)] sm:right-6 xl:top-[72px]"
     >
       <header
-        {...controlDrag.handlers}
-        title="Drag vertically to reposition"
-        className="relative cursor-grab touch-none overflow-hidden bg-gradient-to-br from-[#102A56] via-[#164274] to-[#0A7166] px-4 py-3 text-white active:cursor-grabbing sm:px-5"
+        className="relative overflow-hidden bg-gradient-to-br from-[#102A56] via-[#164274] to-[#0A7166] px-4 py-3 text-white sm:px-5"
       >
         <div
           className="pointer-events-none absolute -right-10 -top-14 size-40 rounded-full bg-cyan-300/15 blur-2xl"
@@ -188,6 +203,18 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
               <CalendarDays className="size-3.5 text-cyan-200" aria-hidden="true" />
               <time dateTime={today}>{todayLabel}</time>
             </span>
+            <button
+              type="button"
+              onClick={() => {
+                setCapsuleVisible(false);
+                setMinimized(true);
+              }}
+              className="grid size-7 shrink-0 place-items-center rounded-lg border border-white/15 bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              aria-label="Minimize daily follow-ups"
+              title="Minimize"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
         <h2
@@ -372,6 +399,24 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
   );
 
   if (minimized) {
+    if (!capsuleVisible) {
+      return (
+        <button
+          type="button"
+          {...controlDrag.handlers}
+          style={controlDrag.style}
+          onClick={() => setCapsuleVisible(true)}
+          onMouseEnter={() => setCapsuleVisible(true)}
+          aria-label="Show daily follow-ups"
+          data-floating-control="followUps"
+          title="Show daily follow-ups"
+          className="fixed bottom-32 right-0 z-30 grid size-11 touch-none cursor-grab place-items-center rounded-l-xl border border-r-0 border-white/20 bg-gradient-to-r from-[#102A56] to-[#0A7166] text-white shadow-lg active:cursor-grabbing"
+        >
+          <ChevronLeft className="size-5" aria-hidden="true" />
+        </button>
+      );
+    }
+
     return (
       <button
         type="button"
@@ -383,18 +428,20 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
             ? `Open daily follow-ups, ${openCount} remaining`
             : "Open daily follow-ups, all caught up"
         }
+        onMouseEnter={clearCollapseTimer}
+        onMouseLeave={() => setCapsuleVisible(false)}
         data-floating-control="followUps"
         title="Drag vertically to reposition"
-        className="fixed bottom-32 right-3 z-30 inline-flex h-12 touch-none cursor-grab items-center gap-2.5 rounded-full border border-white/15 bg-gradient-to-r from-[#102A56] to-[#0A7166] px-4 text-sm font-semibold text-white shadow-[0_12px_35px_rgba(10,25,55,0.3)] transition hover:shadow-xl active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:right-6"
+        className="fixed bottom-32 right-0 z-30 inline-flex h-11 touch-none cursor-grab items-center gap-2 rounded-l-full rounded-r-none border border-r-0 border-white/15 bg-gradient-to-r from-[#102A56] to-[#0A7166] px-3 text-xs font-semibold text-white shadow-lg transition hover:shadow-xl active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
       >
         {openCount > 0 ? (
-          <CircleAlert className="size-4 text-amber-200" aria-hidden="true" />
+          <CircleAlert className="size-3.5 text-amber-200" aria-hidden="true" />
         ) : (
-          <CheckCircle2 className="size-4 text-emerald-200" aria-hidden="true" />
+          <CheckCircle2 className="size-3.5 text-emerald-200" aria-hidden="true" />
         )}
         <span>Follow-ups</span>
-        <GripVertical className="size-3.5 text-white/55" aria-hidden="true" />
-        <span className="grid min-w-6 place-items-center rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] tabular-nums">
+        <GripVertical className="size-3 text-white/55" aria-hidden="true" />
+        <span className="grid min-w-5 place-items-center rounded-full bg-white/15 px-1 py-0.5 text-[9px] tabular-nums">
           {openCount > 0 ? openCount : "✓"}
         </span>
       </button>

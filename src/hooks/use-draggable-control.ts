@@ -39,6 +39,35 @@ export function useDraggableControl(userId: string, control: FloatingControlName
     setOffset(savedOffset);
   }, [savedOffset]);
 
+  useEffect(() => {
+    const clampToViewport = () => {
+      const boundsElement = document.querySelector<HTMLElement>(
+        `[data-floating-control="${control}"]`,
+      );
+      if (!boundsElement) return;
+
+      const bounds = boundsElement.getBoundingClientRect();
+      const header = document.querySelector<HTMLElement>("[data-app-header]");
+      const headerBottom = Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
+      const roomAbove = Math.max(0, bounds.top - headerBottom - 8);
+      const roomBelow = Math.max(0, window.innerHeight - bounds.bottom - 8);
+      const clampedOffset = Math.min(roomAbove, Math.max(-roomBelow, savedOffset));
+
+      setOffset((currentOffset) =>
+        currentOffset === clampedOffset ? currentOffset : clampedOffset,
+      );
+    };
+
+    clampToViewport();
+    window.addEventListener("resize", clampToViewport);
+    const observer = new MutationObserver(clampToViewport);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      window.removeEventListener("resize", clampToViewport);
+      observer.disconnect();
+    };
+  }, [control, savedOffset]);
+
   const onPointerDown = useCallback(
     (event: PointerEvent<HTMLElement>) => {
       if (
@@ -53,7 +82,9 @@ export function useDraggableControl(userId: string, control: FloatingControlName
 
       const boundsElement = event.currentTarget.closest<HTMLElement>("[data-floating-control]");
       const bounds = (boundsElement ?? event.currentTarget).getBoundingClientRect();
-      const roomAbove = Math.max(0, bounds.top - 8);
+      const header = document.querySelector<HTMLElement>("[data-app-header]");
+      const headerBottom = Math.max(0, header?.getBoundingClientRect().bottom ?? 0);
+      const roomAbove = Math.max(0, bounds.top - headerBottom - 8);
       const roomBelow = Math.max(0, window.innerHeight - bounds.bottom - 8);
       activeDrag.current = {
         pointerId: event.pointerId,
