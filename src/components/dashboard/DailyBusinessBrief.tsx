@@ -46,6 +46,7 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [today, setToday] = useState(() => todayIso());
   const collapseTimerRef = useRef<number | null>(null);
+  const hoverOpenTimerRef = useRef<number | null>(null);
   const grnQuery = useGrnInvoiceTracker();
   const invoicesQuery = useProfitLossRecords();
   const refetchGrn = grnQuery.refetch;
@@ -66,6 +67,22 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
     }
   }, []);
 
+  const clearHoverOpenTimer = useCallback(() => {
+    if (hoverOpenTimerRef.current !== null) {
+      window.clearTimeout(hoverOpenTimerRef.current);
+      hoverOpenTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleHoverOpen = useCallback(() => {
+    clearHoverOpenTimer();
+    hoverOpenTimerRef.current = window.setTimeout(() => {
+      setMinimized(false);
+      setCapsuleVisible(false);
+      hoverOpenTimerRef.current = null;
+    }, 550);
+  }, [clearHoverOpenTimer]);
+
   const scheduleCollapse = useCallback(() => {
     clearCollapseTimer();
     collapseTimerRef.current = window.setTimeout(() => {
@@ -75,7 +92,13 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
     }, 2000);
   }, [clearCollapseTimer]);
 
-  useEffect(() => () => clearCollapseTimer(), [clearCollapseTimer]);
+  useEffect(
+    () => () => {
+      clearCollapseTimer();
+      clearHoverOpenTimer();
+    },
+    [clearCollapseTimer, clearHoverOpenTimer],
+  );
 
   const refreshForNewDay = useCallback(() => {
     const currentDay = todayIso();
@@ -183,7 +206,7 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
       aria-labelledby="daily-follow-up-title"
       onMouseEnter={clearCollapseTimer}
       onMouseLeave={scheduleCollapse}
-      className="fixed bottom-32 right-3 top-[120px] z-30 flex w-[calc(100vw-1.5rem)] max-w-[440px] flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white text-slate-900 shadow-[0_24px_80px_rgba(10,25,55,0.3)] sm:right-6 xl:top-[72px]"
+      className="fixed bottom-32 right-3 top-[120px] z-30 flex w-[calc(100vw-1.5rem)] max-w-[440px] origin-right flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white text-slate-900 shadow-[0_24px_80px_rgba(10,25,55,0.3)] animate-in fade-in-0 zoom-in-95 slide-in-from-right-8 duration-300 sm:right-6 xl:top-[72px]"
     >
       <header
         className="relative overflow-hidden bg-gradient-to-br from-[#102A56] via-[#164274] to-[#0A7166] px-4 py-3 text-white sm:px-5"
@@ -406,13 +429,18 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
           {...controlDrag.handlers}
           style={controlDrag.style}
           onClick={() => setCapsuleVisible(true)}
-          onMouseEnter={() => setCapsuleVisible(true)}
+          onMouseEnter={() => {
+            setCapsuleVisible(true);
+            scheduleHoverOpen();
+          }}
+          onMouseLeave={clearHoverOpenTimer}
           aria-label="Show daily follow-ups"
           data-floating-control="followUps"
           title="Show daily follow-ups"
-          className="fixed bottom-32 right-0 z-30 grid size-11 touch-none cursor-grab place-items-center rounded-l-xl border border-r-0 border-white/20 bg-gradient-to-r from-[#102A56] to-[#0A7166] text-white shadow-lg active:cursor-grabbing"
+          className="group fixed bottom-32 right-0 z-30 grid size-11 touch-none cursor-grab place-items-center overflow-hidden rounded-l-xl border border-r-0 border-white/20 bg-gradient-to-r from-[#102A56] to-[#0A7166] text-white shadow-lg transition-all duration-300 hover:-translate-x-1 hover:shadow-[0_12px_32px_rgba(16,42,86,0.45)] active:cursor-grabbing"
         >
-          <ChevronLeft className="size-5" aria-hidden="true" />
+          <span className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(103,232,249,0.45),transparent_58%)] opacity-70" />
+          <ChevronLeft className="relative size-5 transition-transform duration-300 group-hover:-translate-x-0.5" aria-hidden="true" />
         </button>
       );
     }
@@ -428,20 +456,27 @@ export function DailyBusinessBrief({ userId }: { userId: string }) {
             ? `Open daily follow-ups, ${openCount} remaining`
             : "Open daily follow-ups, all caught up"
         }
-        onMouseEnter={clearCollapseTimer}
-        onMouseLeave={() => setCapsuleVisible(false)}
+        onMouseEnter={() => {
+          clearCollapseTimer();
+          scheduleHoverOpen();
+        }}
+        onMouseLeave={() => {
+          clearHoverOpenTimer();
+          setCapsuleVisible(false);
+        }}
         data-floating-control="followUps"
         title="Drag vertically to reposition"
-        className="fixed bottom-32 right-0 z-30 inline-flex h-11 touch-none cursor-grab items-center gap-2 rounded-l-full rounded-r-none border border-r-0 border-white/15 bg-gradient-to-r from-[#102A56] to-[#0A7166] px-3 text-xs font-semibold text-white shadow-lg transition hover:shadow-xl active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+        className="group fixed bottom-32 right-0 z-30 inline-flex h-11 touch-none cursor-grab items-center gap-2 overflow-hidden rounded-l-full rounded-r-none border border-r-0 border-white/15 bg-gradient-to-r from-[#102A56] to-[#0A7166] px-3 text-xs font-semibold text-white shadow-lg transition-all duration-300 hover:-translate-x-1.5 hover:pr-4 hover:shadow-[0_14px_38px_rgba(16,42,86,0.48)] active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
       >
+        <span className="absolute inset-y-0 left-0 w-16 -translate-x-20 skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-52" />
         {openCount > 0 ? (
-          <CircleAlert className="size-3.5 text-amber-200" aria-hidden="true" />
+          <CircleAlert className="relative size-3.5 text-amber-200 transition-transform duration-300 group-hover:scale-110" aria-hidden="true" />
         ) : (
-          <CheckCircle2 className="size-3.5 text-emerald-200" aria-hidden="true" />
+          <CheckCircle2 className="relative size-3.5 text-emerald-200 transition-transform duration-300 group-hover:scale-110" aria-hidden="true" />
         )}
-        <span>Follow-ups</span>
+        <span className="relative">Follow-ups</span>
         <GripVertical className="size-3 text-white/55" aria-hidden="true" />
-        <span className="grid min-w-5 place-items-center rounded-full bg-white/15 px-1 py-0.5 text-[9px] tabular-nums">
+        <span className="relative grid min-w-5 place-items-center rounded-full bg-white/15 px-1 py-0.5 text-[9px] tabular-nums transition-transform duration-300 group-hover:scale-110">
           {openCount > 0 ? openCount : "✓"}
         </span>
       </button>
