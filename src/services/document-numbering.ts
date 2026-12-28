@@ -12,17 +12,36 @@ const DOCUMENT_CODES: Record<DocType, string> = {
   delivery_note: "DN",
 };
 
-function yearPart(date: string) {
+function dateParts(date: string) {
   const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(date);
   const year = Number(match?.[1]);
   const month = Number(match?.[2]);
   if (!match || month < 1 || month > 12) throw new Error("Enter a valid document date.");
-  return String(year).slice(-2);
+  return { yearPart: String(year).slice(-2), month };
 }
 
 export function documentNumberPrefix(type: DocType, date: string) {
-  return `${DOCUMENT_NUMBER_PREFIXES[type]}${yearPart(date)}-`;
+  const { yearPart, month } = dateParts(date);
+  if (type === "tax_invoice") {
+    return `${DOCUMENT_NUMBER_PREFIXES[type]}${yearPart}-${ROMAN_MONTHS[month - 1]}-`;
+  }
+  return `${DOCUMENT_NUMBER_PREFIXES[type]}${yearPart}-`;
 }
+
+const ROMAN_MONTHS = [
+  "I",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+  "X",
+  "XI",
+  "XII",
+] as const;
 
 export function formatDocumentNumber(type: DocType, date: string, serial: number | string) {
   const digits = String(serial);
@@ -62,7 +81,11 @@ export function updateDocumentNumberDate(type: DocType, number: string, date: st
 }
 
 export function nextDocumentNumber(type: DocType, date: string, existing: string[]) {
-  const max = existing.reduce((highest, number) => {
+  const yearPrefix =
+    type === "tax_invoice" ? documentNumberPrefix(type, date) : null;
+  const candidates =
+    yearPrefix === null ? existing : existing.filter((number) => number.startsWith(yearPrefix));
+  const max = candidates.reduce((highest, number) => {
     const serial = documentSerial(number);
     return serial === null ? highest : Math.max(highest, serial);
   }, 0);
