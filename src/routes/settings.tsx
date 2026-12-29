@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Save, SlidersHorizontal, Upload, X } from "lucide-react";
+import { Download, Eye, Save, SlidersHorizontal, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Field, PageTitle, SectionCard } from "@/components/common/ui";
@@ -59,6 +59,40 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
             toast.error(error instanceof Error ? error.message : "That image could not be used.");
           }
         }}
+      />
+    </div>
+  );
+}
+
+function CompanyDocument({
+  title,
+  fileName,
+  url,
+}: {
+  title: string;
+  fileName: string;
+  url: string;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-border/80 bg-background">
+      <div className="p-4">
+        <p className="font-semibold">{title}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{fileName}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => window.open(url, "_blank", "noopener,noreferrer")}>
+            <Eye /> View PDF
+          </Button>
+          <Button type="button" size="sm" asChild>
+            <a href={url} download={fileName}>
+              <Download /> Download PDF
+            </a>
+          </Button>
+        </div>
+      </div>
+      <iframe
+        src={`${url}#toolbar=0&navpanes=0`}
+        title={title}
+        className="h-64 w-full border-t border-border/80 bg-muted"
       />
     </div>
   );
@@ -166,6 +200,24 @@ function SettingsPage() {
         <p className="mt-3 text-xs text-muted-foreground">
           When a logo is set it replaces the company names at the top of each document, so use a logo that includes them.
         </p>
+      </SectionCard>
+
+      <SectionCard
+        title="Company documents"
+        className="overflow-hidden rounded-xl border-border/80 bg-card shadow-sm"
+      >
+        <div className="grid gap-4 lg:grid-cols-2">
+          <CompanyDocument
+            title="MAS Trade License 2027"
+            fileName="MAS-TRADE-LICENSE-2027.pdf"
+            url="/company-documents/MAS-TRADE-LICENSE-2027.pdf"
+          />
+          <CompanyDocument
+            title="VAT Registration Certificate"
+            fileName="VAT-REGISTRATION-CERTIFICATE.pdf"
+            url="/company-documents/VAT-REGISTRATION-CERTIFICATE.pdf"
+          />
+        </div>
       </SectionCard>
 
       <SectionCard
